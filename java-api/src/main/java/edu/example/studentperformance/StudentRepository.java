@@ -1,3 +1,4 @@
+
 package edu.example.studentperformance;
 
 import java.sql.Connection;
@@ -5,14 +6,15 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
-import java.sql.Types;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
-public class StudentRepository {
+public class StudentRepository implements Repository<Student, Integer> {
 
+    private final EnrollmentRepository enrollmentRepository =
+            new EnrollmentRepository();
+
+    @Override
     public List<Student> findAll() {
         String sql = "SELECT id, name, study_hours FROM students ORDER BY id";
         List<Student> students = new ArrayList<>();
@@ -36,7 +38,8 @@ public class StudentRepository {
         return students;
     }
 
-    public Student findById(int id) {
+    @Override
+    public Student findById(Integer id) {
         String sql = "SELECT id, name, study_hours FROM students WHERE id = ?";
 
         try (Connection connection = Database.getConnection();
@@ -63,6 +66,7 @@ public class StudentRepository {
         }
     }
 
+    @Override
     public Student create(Student student) {
         String sql = "INSERT INTO students (name, study_hours) VALUES (?, ?)";
 
@@ -84,12 +88,13 @@ public class StudentRepository {
                     }
                 }
 
-                saveEnrollments(connection, student);
+                enrollmentRepository.saveForStudent(connection, student);
+
                 connection.commit();
 
                 return student;
 
-            } catch (SQLException exception) {
+            } catch (SQLException | RuntimeException exception) {
                 connection.rollback();
                 throw exception;
             }
@@ -99,7 +104,8 @@ public class StudentRepository {
         }
     }
 
-    public Student update(int id, Student student) {
+    @Override
+    public Student update(Integer id, Student student) {
         String sql = "UPDATE students SET name = ?, study_hours = ? WHERE id = ?";
 
         try (Connection connection = Database.getConnection()) {
@@ -115,13 +121,13 @@ public class StudentRepository {
 
                 student.setId(id);
 
-                saveEnrollments(connection, student);
+                enrollmentRepository.saveForStudent(connection, student);
 
                 connection.commit();
 
                 return student;
 
-            } catch (SQLException exception) {
+            } catch (SQLException | RuntimeException exception) {
                 connection.rollback();
                 throw exception;
             }
@@ -131,7 +137,8 @@ public class StudentRepository {
         }
     }
 
-    public boolean delete(int id) {
+    @Override
+    public boolean delete(Integer id) {
         String sql = "DELETE FROM students WHERE id = ?";
 
         try (Connection connection = Database.getConnection();
@@ -145,105 +152,16 @@ public class StudentRepository {
         }
     }
 
+    /**
+     * Delega la recuperación de matrículas en EnrollmentRepository.
+     */
     private void loadEnrollments(Connection connection, Student student)
             throws SQLException {
 
-        String sql = "SELECT e.subject_id, e.course_id, e.study_hours, e.grade, c.name AS course_name "
-                + "FROM enrollments e "
-                + "LEFT JOIN courses c ON e.course_id = c.id "
-                + "WHERE e.student_id = ?";
+        List<Enrollment> enrollments =
+                enrollmentRepository.findByStudentId(connection, student.getId());
 
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setInt(1, student.getId());
-
-            try (ResultSet rows = statement.executeQuery()) {
-                List<Enrollment> enrollments = new ArrayList<>();
-
-                while (rows.next()) {
-                    Object gradeValue = rows.getObject("grade");
-                    String courseName = rows.getString("course_name");
-
-                    Enrollment enrollment = new Enrollment(
-                            rows.getLong("subject_id"),
-                            rows.getInt("course_id"),
-                            rows.getDouble("study_hours"),
-                            gradeValue == null ? null : rows.getDouble("grade")
-                    );
-                    enrollment.setCourse(courseName);
-                    enrollment.setAcademicYear(courseName);
-                    enrollments.add(enrollment);
-                }
-
-                student.setEnrollments(enrollments);
-            }
-        }
-    }
-
-    private void saveEnrollments(Connection connection, Student student)
-            throws SQLException {
-
-        Map<String, Double> existingGrades = loadExistingGrades(connection, student.getId());
-
-        String deleteSql = "DELETE FROM enrollments WHERE student_id = ?";
-        String insertSql = "INSERT INTO enrollments "
-                + "(student_id, subject_id, course_id, study_hours, grade) "
-                + "VALUES (?, ?, ?, ?, ?)";
-
-        try (PreparedStatement deleteStatement = connection.prepareStatement(deleteSql)) {
-            deleteStatement.setInt(1, student.getId());
-            deleteStatement.executeUpdate();
-        }
-
-        if (student.getEnrollments() == null || student.getEnrollments().isEmpty()) {
-            return;
-        }
-
-        try (PreparedStatement insertStatement = connection.prepareStatement(insertSql)) {
-            for (Enrollment enrollment : student.getEnrollments()) {
-                insertStatement.setInt(1, student.getId());
-                insertStatement.setLong(2, enrollment.getSubjectId());
-                insertStatement.setInt(3, enrollment.getCourseId());
-                insertStatement.setDouble(4, enrollment.getStudyHours());
-
-                Double grade = enrollment.getGrade();
-                if (grade == null) {
-                    grade = existingGrades.get(
-                            enrollment.getSubjectId() + "-" + enrollment.getCourseId());
-                }
-
-                if (grade == null) {
-                    insertStatement.setNull(5, Types.DOUBLE);
-                } else {
-                    insertStatement.setDouble(5, grade);
-                }
-
-                insertStatement.addBatch();
-            }
-
-            insertStatement.executeBatch();
-        }
-    }
-
-    private Map<String, Double> loadExistingGrades(Connection connection, int studentId)
-            throws SQLException {
-
-        Map<String, Double> grades = new HashMap<>();
-        String sql = "SELECT subject_id, course_id, grade FROM enrollments "
-                + "WHERE student_id = ? AND grade IS NOT NULL";
-
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setInt(1, studentId);
-
-            try (ResultSet rows = statement.executeQuery()) {
-                while (rows.next()) {
-                    grades.put(
-                            rows.getLong("subject_id") + "-" + rows.getInt("course_id"),
-                            rows.getDouble("grade"));
-                }
-            }
-        }
-
-        return grades;
+        student.setEnrollments(enrollments);
     }
 
     private Student toStudent(ResultSet rows) throws SQLException {

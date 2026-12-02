@@ -1,3 +1,4 @@
+
 package edu.example.studentperformance;
 
 import com.google.gson.Gson;
@@ -19,7 +20,10 @@ public class StudentController implements HttpHandler {
     private final AcademicReportFacade reportFacade;
     private final Gson gson;
 
-    public StudentController(StudentService service, AcademicReportFacade reportFacade) {
+    public StudentController(
+            StudentService service,
+            AcademicReportFacade reportFacade) {
+
         this.service = service;
         this.reportFacade = reportFacade;
         gson = new Gson();
@@ -35,6 +39,12 @@ public class StudentController implements HttpHandler {
 
         } catch (NumberFormatException exception) {
             sendError(exchange, 400, "Invalid student identifier");
+
+        } catch (NoSuchElementException exception) {
+            sendError(exchange, 404, exception.getMessage());
+
+        } catch (IllegalArgumentException exception) {
+            sendError(exchange, 400, exception.getMessage());
 
         } catch (IllegalStateException exception) {
             exception.printStackTrace();
@@ -87,12 +97,6 @@ public class StudentController implements HttpHandler {
             Student input = readStudent(exchange);
             Student createdStudent = service.createStudent(input);
 
-            if (createdStudent == null) {
-                sendError(exchange, 400,
-                        "Invalid student: name is required, hours cannot be negative, and enrollments must be valid");
-                return;
-            }
-
             sendJson(exchange, 201, gson.toJson(createdStudent));
             return;
         }
@@ -108,42 +112,21 @@ public class StudentController implements HttpHandler {
         if ("GET".equals(method)) {
             Student student = service.getStudent(id);
 
-            if (student == null) {
-                sendError(exchange, 404, "Student not found");
-                return;
-            }
-
             sendJson(exchange, 200, gson.toJson(student));
             return;
         }
 
         if ("PUT".equals(method)) {
-            Student existingStudent = service.getStudent(id);
-
-            if (existingStudent == null) {
-                sendError(exchange, 404, "Student not found");
-                return;
-            }
-
             Student updatedStudent = service.updateStudent(
                     id, readStudent(exchange)
             );
-
-            if (updatedStudent == null) {
-                sendError(exchange, 400,
-                        "Invalid student: name is required, hours cannot be negative, and enrollments must be valid");
-                return;
-            }
 
             sendJson(exchange, 200, gson.toJson(updatedStudent));
             return;
         }
 
         if ("DELETE".equals(method)) {
-            if (!service.deleteStudent(id)) {
-                sendError(exchange, 404, "Student not found");
-                return;
-            }
+            service.deleteStudent(id);
 
             exchange.sendResponseHeaders(204, -1);
             exchange.close();
@@ -194,22 +177,29 @@ public class StudentController implements HttpHandler {
             String[] parts = pair.split("=", 2);
 
             if (parts.length == 2 && name.equals(parts[0])) {
-                return URLDecoder.decode(parts[1], StandardCharsets.UTF_8);
+                return URLDecoder.decode(
+                        parts[1], StandardCharsets.UTF_8
+                );
             }
         }
 
         return null;
     }
 
-    private void sendReport(HttpExchange exchange, ReportResult result)
-            throws IOException {
+    private void sendReport(
+            HttpExchange exchange,
+            ReportResult result) throws IOException {
 
         byte[] body = result.getContent().getBytes(StandardCharsets.UTF_8);
 
-        exchange.getResponseHeaders().set("Content-Type", result.getMediaType());
+        exchange.getResponseHeaders().set(
+                "Content-Type", result.getMediaType()
+        );
+
         exchange.getResponseHeaders().set(
                 "Content-Disposition",
-                "attachment; filename=\"" + result.getFilename() + "\"");
+                "attachment; filename=\"" + result.getFilename() + "\""
+        );
 
         exchange.sendResponseHeaders(200, body.length);
 
@@ -234,6 +224,7 @@ public class StudentController implements HttpHandler {
 
         JsonObject error = new JsonObject();
         error.addProperty("error", message);
+
         sendJson(exchange, status, gson.toJson(error));
     }
 
@@ -251,8 +242,8 @@ public class StudentController implements HttpHandler {
 
         exchange.sendResponseHeaders(status, body.length);
 
-        OutputStream output = exchange.getResponseBody();
-        output.write(body);
-        output.close();
+        try (OutputStream output = exchange.getResponseBody()) {
+            output.write(body);
+        }
     }
 }

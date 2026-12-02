@@ -1,8 +1,10 @@
+
 package edu.example.studentperformance;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Set;
 
 public class StudentService {
@@ -26,65 +28,75 @@ public class StudentService {
     }
 
     public Student getStudent(int id) {
-        return repository.findById(id);
+        Student student = repository.findById(id);
+
+        if (student == null) {
+            throw new NoSuchElementException("Student not found");
+        }
+
+        return student;
     }
 
     public Student createStudent(Student student) {
-
         if (student != null && student.getEnrollments() == null) {
             student.setEnrollments(new ArrayList<>());
         }
 
-        if (!isValid(student)) {
-            return null;
-        }
+        validateStudent(student);
 
         return repository.create(student);
     }
 
     public Student updateStudent(int id, Student student) {
-
         Student existing = repository.findById(id);
 
         if (existing == null) {
-            return null;
+            throw new NoSuchElementException("Student not found");
         }
 
         if (student != null && student.getEnrollments() == null) {
             student.setEnrollments(existing.getEnrollments());
         }
 
-        if (!isValid(student)) {
-            return null;
+        validateStudent(student);
+
+        Student updated = repository.update(id, student);
+
+        if (updated == null) {
+            throw new NoSuchElementException("Student not found");
         }
 
-        return repository.update(id, student);
+        return updated;
     }
 
     public boolean deleteStudent(int id) {
-        return repository.delete(id);
+        if (!repository.delete(id)) {
+            throw new NoSuchElementException("Student not found");
+        }
+
+        return true;
     }
 
-    private boolean isValid(Student student) {
+    private void validateStudent(Student student) {
 
         if (student == null) {
-            return false;
+            throw new IllegalArgumentException("Student is required");
         }
 
         if (student.getName() == null
                 || student.getName().trim().isEmpty()) {
-            return false;
+            throw new IllegalArgumentException("Student name is required");
         }
 
         if (!Double.isFinite(student.getStudyHours())
                 || student.getStudyHours() < 0) {
-            return false;
+            throw new IllegalArgumentException("Study hours must be a non-negative number");
         }
 
         List<Enrollment> enrollments = student.getEnrollments();
 
         if (enrollments == null) {
-            return false;
+            throw new IllegalArgumentException("Enrollments are required");
         }
 
         Set<String> enrollmentKeys = new HashSet<>();
@@ -92,45 +104,51 @@ public class StudentService {
         for (Enrollment enrollment : enrollments) {
 
             if (enrollment == null) {
-                return false;
+                throw new IllegalArgumentException("Enrollment is required");
             }
 
             Long subjectId = enrollment.getSubjectId();
             Integer courseId = enrollment.getCourseId();
 
             if (subjectId == null || subjectId <= 0) {
-                return false;
+                throw new IllegalArgumentException("Invalid subject ID");
             }
 
             if (courseId == null || courseId <= 0) {
-                return false;
+                throw new IllegalArgumentException("Invalid course ID");
             }
 
             if (!subjectRepository.existsById(subjectId)) {
-                return false;
+                throw new IllegalArgumentException("Subject not found");
             }
 
             if (courseRepository.findById(courseId) == null) {
-                return false;
+                throw new IllegalArgumentException("Course not found");
             }
 
             if (!Double.isFinite(enrollment.getStudyHours())
                     || enrollment.getStudyHours() < 0) {
-                return false;
+                throw new IllegalArgumentException(
+                        "Enrollment study hours must be non-negative"
+                );
             }
 
             Double grade = enrollment.getGrade();
+
             if (grade != null
                     && (!Double.isFinite(grade) || grade < 0 || grade > 10)) {
-                return false;
+                throw new IllegalArgumentException(
+                        "Grade must be between 0 and 10"
+                );
             }
 
             String key = subjectId + "-" + courseId;
+
             if (!enrollmentKeys.add(key)) {
-                return false;
+                throw new IllegalArgumentException(
+                        "Duplicate enrollment for the same subject and course"
+                );
             }
         }
-
-        return true;
     }
 }

@@ -1,3 +1,4 @@
+
 package edu.example.studentperformance;
 
 import com.sun.net.httpserver.HttpServer;
@@ -13,15 +14,18 @@ public class Main {
         StudentRepository repository = new StudentRepository();
         SubjectRepository subjectRepository = new SubjectRepository();
         CourseRepository courseRepository = new CourseRepository();
+        EnrollmentRepository enrollmentRepository = new EnrollmentRepository();
 
         AppConfig config = AppConfig.getInstance();
         ReportClient reportClient = new ReportClient(config.getReportServiceUrl());
         ReportGenerator reportGenerator = new PythonReportAdapter(reportClient);
+
         AcademicReportFacade reportFacade = new AcademicReportFacade(
                 repository,
                 subjectRepository,
                 courseRepository,
-                reportGenerator);
+                reportGenerator
+        );
 
         StudentService service = new StudentService(
                 repository,
@@ -29,7 +33,10 @@ public class Main {
                 courseRepository
         );
 
-        StudentController controller = new StudentController(service, reportFacade);
+        StudentController controller = new StudentController(
+                service,
+                reportFacade
+        );
 
         SubjectService subjectService = new SubjectService(subjectRepository);
         SubjectController subjectController = new SubjectController(subjectService);
@@ -37,10 +44,25 @@ public class Main {
         CourseService courseService = new CourseService(courseRepository);
         CourseController courseController = new CourseController(courseService);
 
-        HttpServer server = HttpServer.create(new InetSocketAddress(8080), 0);
+        EnrollmentService enrollmentService = new EnrollmentService(
+                enrollmentRepository,
+                repository,
+                subjectRepository,
+                courseRepository
+        );
+
+        EnrollmentController enrollmentController =
+                new EnrollmentController(enrollmentService);
+
+        HttpServer server = HttpServer.create(
+                new InetSocketAddress(8080), 0
+        );
+
         server.createContext("/students", controller);
         server.createContext("/api/subjects", subjectController);
         server.createContext("/api/courses", courseController);
+        server.createContext("/api/enrollments", enrollmentController);
+
         server.createContext("/subjects", new StaticFileHandler());
         server.createContext("/courses", new StaticFileHandler());
         server.createContext("/", new StaticFileHandler());

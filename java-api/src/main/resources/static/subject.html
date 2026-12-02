@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -17,9 +18,11 @@
             </div>
         </div>
     </header>
+
     <main>
         <section class="panel">
-            <h2>Add subject</h2>
+            <h2 id="form-title">Add subject</h2>
+
             <form id="subject-form">
                 <label for="subject-name">Name</label>
                 <input id="subject-name" type="text" required>
@@ -33,9 +36,11 @@
                 </select>
 
                 <div class="form-actions">
-                    <button type="submit">Save subject</button>
+                    <button id="save-button" type="submit">Save subject</button>
+                    <button id="cancel-button" type="button" hidden>Cancel</button>
                 </div>
             </form>
+
             <p id="message" role="status"></p>
         </section>
 
@@ -44,6 +49,7 @@
             <div id="subject-list"></div>
         </section>
     </main>
+
     <script src="/subject.js"></script>
 </body>
 </html>

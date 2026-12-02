@@ -7,6 +7,7 @@ package edu.example.studentperformance;
  */
 public class Enrollment {
 
+    private Integer studentId;
     private Long subjectId;
     private Integer courseId;
     private double studyHours;
@@ -42,6 +43,14 @@ public class Enrollment {
         this.course = course;
         this.academicYear = academicYear;
         this.grade = grade;
+    }
+
+    public Integer getStudentId() {
+        return studentId;
+    }
+
+    public void setStudentId(Integer studentId) {
+        this.studentId = studentId;
     }
 
     public Long getSubjectId() {
