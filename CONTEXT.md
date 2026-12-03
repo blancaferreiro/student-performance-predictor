@@ -3,7 +3,8 @@
 > Documento local para reanudar sesiones con poco contexto.
 > Última actualización: 2026-12-03.
 > Rama: `dev-raul`. Último commit: `9f1a801`.
-> Estado: HU-02 (Strategy) implementada; cambios sin commit.
+> Estado: Prácticas 6 y 7 completas. Práctica 8 parcial: Repository y Strategy
+> implementados; Observer y Decorator pendientes. Cambios sin commit.
 
 ## 1. Objetivo y stack
 
@@ -193,6 +194,174 @@ En Docker, `PREDICTION_SERVICE_URL` apunta a `http://python-service:8000`.
 
 ## 9. Pendientes
 
+Ver la sección 12 para el detalle de las HU pendientes de la Práctica 8.
+
+- Completar HU-03 (Observer) y HU-04 (Decorator) de la Práctica 8.
 - Hacer commit de HU-05 (solo si se solicita).
 - Opcional: limpiar los datos de prueba (`Algoritmos`, `Ana`, `Luis`).
 - Opcional: añadir tests Java para el Adapter y el endpoint de informes.
+
+## 10. Resumen de los enunciados (Prácticas 6, 7 y 8)
+
+> Enunciados originales:
+>
+> - `C:\Users\Raúl\Documents\Clase\ENX\Practica 6.pdf`
+> - `C:\Users\Raúl\Documents\Clase\ENX\Practica 7.pdf`
+> - `C:\Users\Raúl\Documents\Clase\ENX\Práctica 8 - Patrones de diseño 2.pdf`
+>
+> El modelo no puede leer PDFs directamente. El texto extraído con `pypdf`
+> quedó en `C:/RaulTemp/opencode/txt/` (directorio temporal). Si desaparece,
+> volver a extraerlo antes de continuar.
+
+### 10.1 Práctica 6 — Análisis y definición de requisitos
+
+Objetivo: ampliar Student Performance Predictor con gestión de asignaturas,
+predicción por dificultad, matrícula de estudiantes y persistencia MySQL,
+trabajando con Scrum.
+
+- **HU-01 Gestión de asignaturas:** registrar y consultar asignaturas con nombre
+  y dificultad (`Fácil`, `Media`, `Difícil`); solo se aceptan esos tres valores;
+  la gestión se integra en la API REST de Java.
+- **HU-02 Predicción según dificultad:** predicción individual por asignatura
+  usando las horas de estudio de esa matrícula y un coeficiente (Fácil 1,2;
+  Media 1,0; Difícil 0,8) sobre la fórmula existente, respetando los límites; el
+  cálculo sigue en el microservicio Python y Java lo consume.
+- **HU-03 Interfaz web de asignaturas:** formulario de alta con nombre y
+  dificultad, listado de asignaturas y validación de campos obligatorios; la web
+  usa la API REST de Java.
+- **HU-04 Matrícula de estudiantes:** el formulario de estudiante permite
+  seleccionar varias asignaturas, indicar horas de estudio no negativas por
+  asignatura y consultarlas después.
+- **HU-05 Persistencia MySQL:** sustituir el `HashMap` por MySQL en un contenedor
+  Docker, guardar estudiantes, asignaturas y matrículas con sus horas; todo debe
+  arrancar con `docker compose up --build` y los datos deben sobrevivir a
+  reinicios.
+
+### 10.2 Práctica 7 — Patrones de diseño
+
+Objetivo: incorporar cursos académicos, historial de calificaciones y un
+microservicio de informes, aplicando Singleton, Factory, Adapter y Facade.
+
+- **HU-01 Cursos académicos:** entidad `Course` con id, nombre, fecha de inicio y
+  fecha de fin; CRUD completo; sin duplicados; fin posterior a inicio; persistido
+  en MySQL; integrado en API REST y web; no se puede borrar un curso con
+  matrículas asociadas.
+- **HU-02 Matrículas y notas históricas:** matrícula = estudiante + asignatura +
+  curso + horas + nota opcional (0–10); se puede repetir asignatura en cursos
+  distintos; no se duplica la matrícula en el mismo curso; se conservan las notas
+  históricas; se puede consultar el historial; las predicciones siguen usando las
+  horas de la matrícula correspondiente.
+- **HU-03 Singleton:** clase `AppConfig` con instancia única, constructora privada
+  y acceso global; centraliza la conexión MySQL y las URLs de los microservicios;
+  los valores se leen de entorno o configuración.
+- **HU-04 Abstracta + Factory:** `AcademicReport` abstracta, `CsvReport` y
+  `JsonReport` concretas, y `ReportFactory` que crea el informe según el formato y
+  gestiona formatos no admitidos; la generación real se delega a Python.
+- **HU-05 Adapter + microservicio de informes:** nuevo microservicio FastAPI
+  independiente que genera CSV/JSON; interfaz Java `ReportGenerator`; adaptador
+  que transforma `studentId`/`enrollments`/`subject`/`course`/`grade` a
+  `student`/`records`/`name`/`academic_year`/`score`; el microservicio se
+  incorpora a Docker Compose.
+- **HU-06 Facade:** `AcademicReportFacade` coordina repositorios, factoría y
+  adaptador; el controlador solo llama a la fachada; existe endpoint REST y la web
+  permite descargar CSV/JSON; se gestionan estudiante inexistente y errores.
+
+### 10.3 Práctica 8 — Patrones de diseño 2
+
+Objetivo: aplicar Repository, Strategy, Observer y Decorator manteniendo todas
+las funcionalidades anteriores.
+
+- **HU-01 Repository:** interfaz genérica `Repository<T, ID>` con crear, buscar
+  por id, listar, actualizar y eliminar; repositorios para `Student`, `Subject`,
+  `Course` y `Enrollment`; la lógica de negocio no ejecuta SQL; la web permite
+  CRUD de estudiantes, asignaturas, cursos y matrículas/notas.
+- **HU-02 Strategy:** contrato común de predicción y tres estrategias: básica
+  (solo horas), dificultad (comportamiento actual) e histórica (horas +
+  dificultad + notas previas, sin fallar si no hay historial); la selección queda
+  separada de los algoritmos; Java indica la estrategia; la web permite elegirla y
+  muestra la usada; por defecto `difficulty`; estrategia inexistente → error.
+- **HU-03 Observer:** eventos académicos al registrar matrícula, registrar nota y
+  modificar nota; cada evento con tipo, estudiante, descripción y fecha/hora; al
+  menos dos observadores independientes, uno que persiste notificaciones en MySQL
+  y otro que mantiene un historial de actividad; no se notifica si la operación
+  falla; endpoint REST y sección web `Notifications` ordenada de más reciente a
+  más antigua.
+- **HU-04 Decorator:** el informe básico CSV/JSON se mantiene; decoradores
+  combinables de estadísticas (total de matrículas, aprobadas, suspensas, media),
+  predicciones (curso más reciente usando el microservicio Python) y resumen de
+  rendimiento (mejor/peor asignatura, número de cursos); no se crean clases por
+  cada combinación; la web permite activar/desactivar cada extra y descargar;
+  Python sigue generando el contenido final y se mantienen Factory, Adapter y
+  Facade.
+
+## 11. Checklist de cumplimiento
+
+### Práctica 6
+
+| HU | Estado | Evidencia |
+| --- | --- | --- |
+| HU-01 Gestión de asignaturas | Cumple | `Subject.java`, `Difficulty.java`, `SubjectController.java`, `SubjectService.java`, `SubjectRepository.java` |
+| HU-02 Predicción por dificultad | Cumple | `python-api/app/predictor/strategies.py`, `PredictionService.java`, `PredictionClient.java` |
+| HU-03 Interfaz web de asignaturas | Cumple | `static/subject.html`, `static/subject.js` |
+| HU-04 Matrícula de estudiantes | Cumple | `static/app.js` (filas de matrícula), `StudentService.java`, `EnrollmentRepository.java` |
+| HU-05 Persistencia MySQL | Cumple | `db/init/01-schema.sql`, repositorios JDBC, `compose.yaml` |
+
+### Práctica 7
+
+| HU | Estado | Evidencia |
+| --- | --- | --- |
+| HU-01 Cursos académicos | Cumple | `Course.java`, `CourseController.java`, `CourseService.java`, `CourseRepository.java`, `static/courses.html`, `static/courses.js` |
+| HU-02 Matrículas y notas históricas | Cumple | PK compuesta en `enrollments`, `EnrollmentRepository.java`, `EnrollmentService.java`, `static/app.js` |
+| HU-03 Singleton | Cumple | `AppConfig.java` |
+| HU-04 Abstracta + Factory | Cumple | `AcademicReport.java`, `CsvReport.java`, `JsonReport.java`, `ReportFactory.java` |
+| HU-05 Adapter + microservicio informes | Cumple | `ReportGenerator.java`, `PythonReportAdapter.java`, `ReportClient.java`, `report-api/`, `compose.yaml` |
+| HU-06 Facade + endpoint + web | Cumple | `AcademicReportFacade.java`, `GET /students/{id}/report` en `StudentController.java`, enlaces en `static/app.js` |
+
+### Práctica 8
+
+| HU | Estado | Evidencia / carencia |
+| --- | --- | --- |
+| HU-01 Repository | Cumple | `Repository.java`, `StudentRepository.java`, `SubjectRepository.java`, `CourseRepository.java`, `EnrollmentRepository.java`; controladores sin SQL; CRUD web (matrículas dentro del formulario de estudiante) |
+| HU-02 Strategy | Cumple | `python-api/app/predictor/strategies.py`, `python-api/app/main.py`, `PredictionService.java`, selector `#prediction-strategy` en `static/index.html` y `static/app.js` |
+| HU-03 Observer | No cumple | No existen clases Observer/Notification/Activity, ni tablas, endpoint o vista `Notifications` |
+| HU-04 Decorator | No cumple | No existen decoradores ni campos de estadísticas/predicciones/resumen en `report-api`; la web solo ofrece enlaces CSV/JSON |
+
+## 12. Implementación pendiente de la Práctica 8
+
+### 12.1 HU-03 — Observer
+
+- [ ] Interfaz de observador con un método tipo `onEvent(AcademicEvent)`.
+- [ ] Modelo `AcademicEvent` con tipo, `studentId`, descripción y fecha/hora;
+      datos opcionales de asignatura, curso y nota.
+- [ ] Tipos de evento: matrícula creada, nota registrada y nota modificada.
+- [ ] Gestor/registro de observadores en Java (lista de observadores y `notify`).
+- [ ] Emitir eventos solo después de que la operación académica se complete
+      correctamente (`StudentService`/`EnrollmentService`).
+- [ ] Observador 1: persistir notificaciones en MySQL (tabla `notifications`).
+- [ ] Observador 2: persistir un historial de actividad (tabla `activity_log` o
+      similar).
+- [ ] Añadir las tablas al esquema `db/init/01-schema.sql` y, si hace falta,
+      migración idempotente en `Database.java`.
+- [ ] Repositorio(s) para notificaciones y actividad.
+- [ ] Endpoint REST `GET /api/notifications` ordenado de más reciente a más
+      antigua.
+- [ ] Sección `Notifications` en la web, enlace en la navegación y JS de carga.
+- [ ] Tests mínimos: se emite al completar y no se emite si la operación falla.
+
+### 12.2 HU-04 — Decorator
+
+- [ ] Contrato común de informe decorable, manteniendo `AcademicReport`,
+      `ReportFactory`, `PythonReportAdapter` y `AcademicReportFacade`.
+- [ ] Decorador de estadísticas: total de matrículas, aprobadas, suspensas y
+      media (solo matrículas con nota registrada).
+- [ ] Decorador de predicciones: predicciones de las matrículas del curso más
+      reciente usando el microservicio Python.
+- [ ] Decorador de resumen: mejor/peor asignatura y número de cursos académicos;
+      indicar cuándo faltan datos.
+- [ ] Decoradores combinables sin crear una clase por combinación.
+- [ ] Ampliar `report-api/app/models.py` y `report_builder.py` para recibir y
+      renderizar la información extra en CSV y JSON.
+- [ ] Mantener el informe básico funcionando sin decoradores.
+- [ ] Web: checkboxes independientes (estadísticas, predicciones, resumen),
+      selección de formato y descarga.
+- [ ] Tests de decoradores y de combinaciones.
