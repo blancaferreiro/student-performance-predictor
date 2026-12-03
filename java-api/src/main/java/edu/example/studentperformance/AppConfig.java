@@ -13,6 +13,7 @@ public final class AppConfig {
     private final String databaseUser;
     private final String databasePassword;
     private final String reportServiceUrl;
+    private final String predictionServiceUrl;
 
     private AppConfig() {
         databaseUrl = getEnvironmentVariable(
@@ -26,6 +27,11 @@ public final class AppConfig {
         reportServiceUrl = getEnvironmentVariable(
                 "REPORT_SERVICE_URL",
                 "http://localhost:8001"
+        );
+
+        predictionServiceUrl = getEnvironmentVariable(
+                "PREDICTION_SERVICE_URL",
+                "http://localhost:8000"
         );
     }
 
@@ -57,5 +63,9 @@ public final class AppConfig {
 
     public String getReportServiceUrl() {
         return reportServiceUrl;
+    }
+
+    public String getPredictionServiceUrl() {
+        return predictionServiceUrl;
     }
 }

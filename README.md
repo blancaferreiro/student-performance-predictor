@@ -10,19 +10,19 @@ La aplicación está compuesta por tres servicios:
 
 ```text
 Navegador (HTML, CSS, JavaScript)
-        |                         |
-        | HTTP :8080              | POST /predict :8000
-        v                         v
-API Java (HttpServer y HashMap)   API de predicción (FastAPI)
         |
-        | POST /reports/{format} :8001
+        | HTTP :8080
         v
-API de informes (FastAPI)
+API Java (HttpServer y HashMap)
+        |                         |
+        | POST /predict :8000     | POST /reports/{format} :8001
+        v                         v
+API de predicción (FastAPI)    API de informes (FastAPI)
 ```
 
 El servicio de informes es independiente del de predicciones y genera los documentos CSV y JSON. Java lo integra mediante el patrón Adapter, de modo que el controlador y el servicio solo dependen de la interfaz `ReportGenerator`.
 
-El navegador se comunica con Java para gestionar estudiantes, asignaturas, cursos y matrículas, y llama directamente a la API de predicción (`:8000`) al calcular una nota; por eso el servicio de predicción habilita CORS. Java sigue sirviendo el frontend e integra el servicio de informes (`:8001`) mediante el patrón Adapter, de modo que el controlador y el servicio solo dependen de la interfaz `ReportGenerator`. Gson es la única dependencia de Java; Maven la descarga y proporciona comandos reproducibles para compilar y ejecutar el proyecto, pero Maven no forma parte de la lección.
+El navegador se comunica con Java para gestionar estudiantes, asignaturas, cursos y matrículas, y solicita las predicciones al backend Java (`POST /api/predict`), que reúne las horas, la dificultad y el historial académico y delega el cálculo en la API de predicción (`:8000`). Java sigue sirviendo el frontend e integra los servicios de informes (`:8001`) y predicción (`:8000`) mediante clientes HTTP, de modo que los controladores solo dependen de sus servicios. Gson es la única dependencia de Java; Maven la descarga y proporciona comandos reproducibles para compilar y ejecutar el proyecto, pero Maven no forma parte de la lección.
 
 ## 2. Requisitos
 
@@ -95,7 +95,7 @@ Volver a iniciar:
 docker compose up -d
 ```
 
-Abre la aplicación en <http://localhost:8080>. La documentación interactiva del servicio de predicción continúa disponible en <http://localhost:8000/docs> y la del servicio de informes en <http://localhost:8001/docs>. Las predicciones se solicitan directamente desde el navegador a `http://localhost:8000/predict`; dentro de Docker, Java utiliza el nombre de servicio `report-service` para los informes.
+Abre la aplicación en <http://localhost:8080>. La documentación interactiva del servicio de predicción continúa disponible en <http://localhost:8000/docs> y la del servicio de informes en <http://localhost:8001/docs>. Las predicciones se solicitan al backend Java en `http://localhost:8080/api/predict`; dentro de Docker, Java utiliza los nombres de servicio `python-service` para las predicciones y `report-service` para los informes.
 
 ```bash
 docker compose up -d --build
@@ -129,7 +129,32 @@ La clave primaria de la tabla `enrollments` es la combinación `(student_id, sub
 | PUT | `/students/{id}` | Actualizar un estudiante y añadir/actualizar matrículas |
 | DELETE | `/students/{id}` | Eliminar un estudiante |
 
-La predicción de nota no pasa por Java: el botón de la web llama directamente a `POST http://localhost:8000/predict` con `study_hours` y `difficulty`.
+La predicción de nota se solicita a Java mediante `POST /api/predict`. Java reúne las horas de la matrícula, la dificultad de la asignatura y el historial de calificaciones, y delega el cálculo en el microservicio Python. El cuerpo indica la estrategia deseada:
+
+```json
+{
+  "studentId": 2,
+  "subjectId": 1,
+  "courseId": 1,
+  "strategy": "historical"
+}
+```
+
+Estrategias disponibles (patrón **Strategy** en `python-api/app/predictor/strategies.py`):
+
+| Estrategia | Valor | Criterio |
+|---|---|---|
+| Básica | `basic` | Solo horas de estudio. |
+| Ajustada por dificultad | `difficulty` | Horas × dificultad. Es la **predeterminada** si no se indica ninguna. |
+| Histórica | `historical` | 60 % predicción por dificultad + 40 % media de las calificaciones previas. Sin historial, usa la predicción por dificultad. |
+
+La fórmula de predicción por dificultad es `max(0, min(10, study_hours * 0.15 * factor))`, con `EASY = 1.2`, `MEDIUM = 1.0` y `HARD = 0.8`. Una estrategia inexistente devuelve `400`. La respuesta identifica la estrategia utilizada:
+
+```json
+{ "predictedGrade": 0.75, "strategyUsed": "difficulty" }
+```
+
+El microservicio Python también acepta llamadas directas a `POST http://localhost:8000/predict` con `study_hours`, `difficulty`, `strategy` (opcional) y `historical_grades` (opcional).
 
 Ejemplo de cuerpo JSON para crear un estudiante con una matrícula:
 
@@ -190,7 +215,8 @@ docker compose up -d --build
 ```
 
 ```powershell
-Invoke-RestMethod -Method Post -Uri http://localhost:8000/predict -ContentType "application/json" -Body '{"study_hours":5,"difficulty":"MEDIUM"}'
+Invoke-RestMethod -Method Post -Uri http://localhost:8000/predict -ContentType "application/json" -Body '{"study_hours":5,"difficulty":"MEDIUM","strategy":"historical","historical_grades":[8.5,7]}'
+Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/predict -ContentType "application/json" -Body '{"studentId":2,"subjectId":1,"courseId":1,"strategy":"basic"}'
 ```
 
 ## 8. Solución de problemas
@@ -231,7 +257,8 @@ Después, recargar el navegador sin caché (Cmd + Shift + R en Mac; Ctrl + Shift
 | POST | `/students` | `201` | Crear un estudiante |
 | PUT | `/students/{id}` | `200` | Actualizar un estudiante |
 | DELETE | `/students/{id}` | `204` | Eliminar un estudiante |
-| POST | `/predict` de Python | `200` | Calcular una predicción ficticia (llamada directa desde el navegador) |
+| POST | `/api/predict` de Java | `200` | Calcular una predicción indicando la estrategia (`basic`, `difficulty`, `historical`) |
+| POST | `/predict` de Python | `200` | Calcular una predicción ficticia (llamada directa) |
 | GET | `/api/subjects` | `200` | Listar asignaturas |
 | POST | `/api/subjects` | `201` | Crear una asignatura (`name`, `difficulty`: `EASY`, `MEDIUM` o `HARD`) |
 | GET | `/students/{id}/report?format=csv\|json` | `200` | Descargar el informe académico del estudiante |

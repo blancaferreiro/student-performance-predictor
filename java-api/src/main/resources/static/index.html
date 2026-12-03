@@ -62,6 +62,18 @@
 
         <section class="panel">
             <h2>Students</h2>
+
+            <div class="prediction-strategy">
+                <label for="prediction-strategy">Prediction strategy</label>
+                <select id="prediction-strategy">
+                    <option value="difficulty" selected>
+                        Difficulty-adjusted (default)
+                    </option>
+                    <option value="basic">Basic</option>
+                    <option value="historical">Historical</option>
+                </select>
+            </div>
+
             <div id="student-list"></div>
         </section>
     </main>

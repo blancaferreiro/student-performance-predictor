@@ -1,9 +1,9 @@
 # Contexto del proyecto — Student Performance Predictor
 
 > Documento local para reanudar sesiones con poco contexto.
-> Última actualización: 2026-11-19.
+> Última actualización: 2026-12-03.
 > Rama: `dev-raul`. Último commit: `9f1a801`.
-> Estado: HU-05 implementada y verificada; cambios sin commit.
+> Estado: HU-02 (Strategy) implementada; cambios sin commit.
 
 ## 1. Objetivo y stack
 
@@ -22,7 +22,7 @@ Ejemplo didáctico de arquitectura por capas y microservicios:
 | Informes | FastAPI | `8001` | `POST /reports/{format}` |
 | MySQL | MySQL 8.4 | `3306` | Persistencia |
 
-Flujo: navegador → Java `:8080` (datos e informes) y navegador → predicción Python `:8000` (directo) → respuesta.
+Flujo: navegador → Java `:8080` (datos, informes y predicciones); Java → Python `:8000` para las predicciones.
 
 ## 2. Archivos clave
 
@@ -39,7 +39,12 @@ Flujo: navegador → Java `:8080` (datos e informes) y navegador → predicción
   - `Enrollment.java`, `Student.java`, `Subject.java`: dominio.
   - Adapter de informes: `ReportGenerator`, `PythonReportAdapter`, `ReportClient`,
     `ReportService`, `AcademicReport`, `ReportRecord`, `ReportResult`, `ReportFormat`.
+  - Predicción: `PredictionClient`, `PredictionService`, `PredictionController`,
+    `PredictionResult` (proxy Java → Python con estrategia).
 - `python-api/app/`: predicción (`main.py`, `predictor/predictor_subject.py`).
+  `predictor/strategies.py`: patrón Strategy (`basic`, `difficulty`, `historical`)
+  con selector separado de los algoritmos.
+- `python-api/tests/test_strategies.py`: tests unitarios de las estrategias.
 - `report-api/`: microservicio independiente de informes.
   - `app/main.py`: endpoint y `GET /health`.
   - `app/models.py`: modelos Pydantic.
@@ -62,7 +67,7 @@ La UI muestra etiquetas en español (`Fácil`, `Media`, `Difícil`) sin cambiar 
 Fórmula de predicción:
 
 ```text
-max(0, min(10, study_hours * 1.5 * factor))
+max(0, min(10, study_hours * 0.15 * factor))
 factor: EASY=1.2, MEDIUM=1.0, HARD=0.8
 ```
 
@@ -92,19 +97,30 @@ Java:
 
 - `GET /students`, `GET /students/{id}`, `POST /students`, `PUT /students/{id}`, `DELETE /students/{id}`.
 - `GET /students/{id}/report?format=csv|json` → descarga con `Content-Disposition`.
-- La predicción de nota no pasa por Java: el navegador llama directamente a `POST :8000/predict`.
+- `POST /api/predict` → predicción (Java reúne horas, dificultad e historial y llama a Python).
 - `GET /api/subjects`, `POST /api/subjects` (`difficulty`: `EASY|MEDIUM|HARD`).
 - `GET /subjects` → vista web.
 - Errores: `400` entrada inválida, `404` no encontrado, `405` método no permitido,
   `503` microservicio Python no disponible.
 
-Predicción (`:8000`):
+Predicción Java (`:8080`):
+
+```json
+POST /api/predict
+{"studentId": 2, "subjectId": 1, "courseId": 1, "strategy": "historical"}
+→ {"predictedGrade": 3.85, "strategyUsed": "historical"}
+```
+
+Predicción Python (`:8000`), estrategia opcional (`basic`, `difficulty`, `historical`):
 
 ```json
 POST /predict
-{"study_hours": 5, "difficulty": "MEDIUM"}
-→ {"predicted_grade": 7.5}
+{"study_hours": 5, "difficulty": "MEDIUM", "strategy": "difficulty", "historical_grades": [8.5]}
+→ {"predicted_grade": 0.75, "strategy_used": "difficulty"}
 ```
+
+Default: `difficulty`. La histórica calcula `0.6 * base_dificultad + 0.4 * media(historial)`
+y, sin historial, usa `base_dificultad`. Estrategia inexistente → `400`.
 
 Informes (`:8001`):
 
@@ -146,18 +162,20 @@ cd report-api && python -m uvicorn app.main:app --reload --port 8001
 cd java-api && mvn compile exec:java
 ```
 
-Variables relevantes en Docker: `REPORT_SERVICE_URL`, `DB_URL`, `DB_USER`,
-`DB_PASSWORD`. Por defecto en local:
-`http://localhost:8001`, `jdbc:mysql://localhost:3306/studentdb`, `app`, `app`.
-La URL de predicción no se configura en Java: el navegador usa `http://<host>:8000`.
+Variables relevantes en Docker: `REPORT_SERVICE_URL`, `PREDICTION_SERVICE_URL`,
+`DB_URL`, `DB_USER`, `DB_PASSWORD`. Por defecto en local:
+`http://localhost:8001`, `http://localhost:8000`,
+`jdbc:mysql://localhost:3306/studentdb`, `app`, `app`.
+En Docker, `PREDICTION_SERVICE_URL` apunta a `http://python-service:8000`.
 
 ## 7. Verificación realizada
 
 - `docker compose up --build -d`: los 4 servicios arrancan; Java espera a MySQL y a reportes.
 - Compilación Java correcta con Maven y Java 21.
 - `cd report-api && python -m unittest discover -s tests -v`: 2 tests OK.
-- `POST /predict` con 5 horas y `MEDIUM`: `{"predicted_grade":7.5}`.
-- Predicción por asignatura con 12 horas y `MEDIUM`: `10.0` (limitada por el máximo).
+- `POST /predict` con 5 horas y `MEDIUM`: `{"predicted_grade":0.75,"strategy_used":"difficulty"}`.
+- Predicción por asignatura con 12 horas y `MEDIUM`: `1.8`.
+- Tests de estrategias: `cd python-api && python -m unittest discover -s tests -v`: 10 tests OK.
 - Informes CSV y JSON por Java: `200`, `Content-Disposition` correcto y contenido generado por Python.
 - Formato inválido: `400`. Servicio de informes caído: `503`; predicciones siguen funcionando.
 - Datos de prueba actuales: asignatura `Algoritmos` (id 1), estudiantes `Ana` (id 2)

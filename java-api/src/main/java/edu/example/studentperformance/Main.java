@@ -20,6 +20,17 @@ public class Main {
         ReportClient reportClient = new ReportClient(config.getReportServiceUrl());
         ReportGenerator reportGenerator = new PythonReportAdapter(reportClient);
 
+        PredictionClient predictionClient = new PredictionClient(
+                config.getPredictionServiceUrl()
+        );
+        PredictionService predictionService = new PredictionService(
+                predictionClient,
+                repository,
+                subjectRepository
+        );
+        PredictionController predictionController =
+                new PredictionController(predictionService);
+
         AcademicReportFacade reportFacade = new AcademicReportFacade(
                 repository,
                 subjectRepository,
@@ -62,6 +73,7 @@ public class Main {
         server.createContext("/api/subjects", subjectController);
         server.createContext("/api/courses", courseController);
         server.createContext("/api/enrollments", enrollmentController);
+        server.createContext("/api/predict", predictionController);
 
         server.createContext("/subjects", new StaticFileHandler());
         server.createContext("/courses", new StaticFileHandler());

@@ -14,7 +14,12 @@ let currentSubjects = [];
 let currentCourses = [];
 let currentEnrollments = [];
 const DIFFICULTY_LABELS = { EASY: "Fácil", MEDIUM: "Media", HARD: "Difícil" };
-const PREDICTION_API_URL = "http://" + window.location.hostname + ":8000";
+const STRATEGY_LABELS = {
+    basic: "Basic",
+    difficulty: "Difficulty-adjusted",
+    historical: "Historical"
+};
+const strategySelect = document.getElementById("prediction-strategy");
 
 form.addEventListener("submit", saveStudent);
 cancelEditButton.addEventListener("click", resetForm);
@@ -524,15 +529,19 @@ async function requestSubjectPrediction(
 
     result.textContent = "Requesting prediction...";
 
+    const strategy = strategySelect ? strategySelect.value : "difficulty";
+
     try {
-        const response = await fetch(PREDICTION_API_URL + "/predict", {
+        const response = await fetch("/api/predict", {
             method: "POST",
             headers: {
                 "Content-Type": "application/json"
             },
             body: JSON.stringify({
-                study_hours: enrollment.studyHours,
-                difficulty: subject.difficulty
+                studentId: Number(studentId),
+                subjectId: Number(subjectId),
+                courseId: Number(courseId),
+                strategy: strategy
             })
         });
 
@@ -542,9 +551,12 @@ async function requestSubjectPrediction(
         }
 
         const prediction = await response.json();
+        const strategyLabel =
+            STRATEGY_LABELS[prediction.strategyUsed] || prediction.strategyUsed;
 
         result.textContent =
-            "Predicted grade: " + prediction.predicted_grade;
+            "Predicted grade: " + prediction.predictedGrade +
+            " (strategy: " + strategyLabel + ")";
 
     } catch (error) {
         result.textContent = "Could not request a prediction.";

@@ -36,13 +36,28 @@ DELETE http://localhost:8080/students/1
 
 ###
 
-### Predict grade directly from the Python service
+### Predict grade through the Java backend (strategy: basic | difficulty | historical)
+POST http://localhost:8080/api/predict
+Content-Type: application/json
+
+{
+    "studentId": 2,
+    "subjectId": 1,
+    "courseId": 1,
+    "strategy": "historical"
+}
+
+###
+
+### Predict grade directly from the Python service (default strategy: difficulty)
 POST http://localhost:8000/predict
 Content-Type: application/json
 
 {
     "study_hours": 12,
-    "difficulty": "MEDIUM"
+    "difficulty": "MEDIUM",
+    "strategy": "difficulty",
+    "historical_grades": [8.5, 7.0]
 }
 
 ###
@@ -53,7 +68,7 @@ GET http://localhost:8080/api/subjects
 ###
 
 ### Create a subject
-POST http://localhost:80£80/api/subjects
+POST http://localhost:8080/api/subjects
 Content-Type: application/json
 
 {
