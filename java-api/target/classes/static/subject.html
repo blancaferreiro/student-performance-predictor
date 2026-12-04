@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -11,12 +12,18 @@
         <div class="inner">
             <h1>Subjects</h1>
             <p class="introduction">Register the subjects students can enroll in.</p>
-            <a class="header-link" href="/">← Back to students</a>
+            <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                <a class="header-link" href="/">← Back to students</a>
+                <a class="header-link" href="/courses">Manage courses →</a>
+                <a class="header-link" href="/notifications">Notifications →</a>
+            </div>
         </div>
     </header>
+
     <main>
         <section class="panel">
-            <h2>Add subject</h2>
+            <h2 id="form-title">Add subject</h2>
+
             <form id="subject-form">
                 <label for="subject-name">Name</label>
                 <input id="subject-name" type="text" required>
@@ -24,15 +31,17 @@
                 <label for="subject-difficulty">Difficulty</label>
                 <select id="subject-difficulty" required>
                     <option value="" disabled selected>Select a difficulty</option>
-                    <option value="EASY">Easy</option>
-                    <option value="MEDIUM">Medium</option>
-                    <option value="HARD">Hard</option>
+                    <option value="EASY">Fácil</option>
+                    <option value="MEDIUM">Media</option>
+                    <option value="HARD">Difícil</option>
                 </select>
 
                 <div class="form-actions">
-                    <button type="submit">Save subject</button>
+                    <button id="save-button" type="submit">Save subject</button>
+                    <button id="cancel-button" type="button" hidden>Cancel</button>
                 </div>
             </form>
+
             <p id="message" role="status"></p>
         </section>
 
@@ -41,6 +50,7 @@
             <div id="subject-list"></div>
         </section>
     </main>
+
     <script src="/subject.js"></script>
 </body>
 </html>

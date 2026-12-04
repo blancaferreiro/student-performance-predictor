@@ -117,6 +117,15 @@ Cada matrícula relaciona un estudiante, una asignatura y un curso académico, e
 
 La clave primaria de la tabla `enrollments` es la combinación `(student_id, subject_id, course_id)`. Por ello, no se permiten dos matrículas de la misma asignatura para el mismo estudiante dentro del mismo curso, pero sí en cursos diferentes.
 
+## 5.1 Notificaciones académicas (HU-03)
+
+La aplicación aplica el patrón **Observer** en el backend Java. Al registrar una matrícula, registrar una calificación o modificar una calificación existente se genera un `AcademicEvent` y se comunica a dos observadores independientes:
+
+- `NotificationObserver`: persiste las notificaciones en la tabla `notifications`.
+- `ActivityLogObserver`: mantiene el historial de actividad en la tabla `activity_log`.
+
+Los eventos solo se publican cuando la operación académica se ha completado correctamente. Las tablas nuevas se crean de forma idempotente con `CREATE TABLE IF NOT EXISTS`, sin modificar ni borrar las tablas o datos académicos existentes. Las notificaciones se consultan en `/api/notifications` y en la vista web `/notifications`, ordenadas de la más reciente a la más antigua.
+
 ## 6. Rutas principales de la API
 
 ### Estudiantes
@@ -186,6 +195,14 @@ Para una matrícula todavía sin calificación, enviar `"grade": null`.
 
 Las interfaces de gestión están disponibles en `/subjects` y `/courses`.
 
+### Notificaciones
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| GET | `/api/notifications` | Listar notificaciones académicas de la más reciente a la más antigua |
+
+La vista web está disponible en `/notifications`.
+
 ## 7. Configuración de Docker y base de datos
 
 La configuración de desarrollo se encuentra en `compose.yaml`.
@@ -202,10 +219,10 @@ Las credenciales incluidas en `compose.yaml` son valores locales de desarrollo. 
 
 El esquema y los datos de prueba se definen en `db/init/` y se montan en el contenedor MySQL mediante `/docker-entrypoint-initdb.d`:
 
-- `db/init/01-schema.sql`: crea las tablas `students`, `subjects`, `courses` y `enrollments`.
+- `db/init/01-schema.sql`: crea las tablas `students`, `subjects`, `courses`, `enrollments`, `notifications` y `activity_log`.
 - `db/init/02-seed.sql`: inserta cursos, asignaturas, estudiantes y matrículas de ejemplo.
 
-MySQL ejecuta estos archivos en orden alfabético **solo la primera vez** que se inicializa el volumen `mysql-data`. Si el volumen ya contiene datos, los scripts se ignoran. La aplicación Java ya no crea tablas: únicamente abre conexiones.
+MySQL ejecuta estos archivos en orden alfabético **solo la primera vez** que se inicializa el volumen `mysql-data`. Si el volumen ya contiene datos, los scripts se ignoran. La aplicación Java crea únicamente las tablas nuevas del patrón Observer (`notifications` y `activity_log`) mediante `CREATE TABLE IF NOT EXISTS`, sin alterar las tablas académicas existentes.
 
 Para reinicializar la base de datos desde cero (destructivo):
 
@@ -261,6 +278,7 @@ Después, recargar el navegador sin caché (Cmd + Shift + R en Mac; Ctrl + Shift
 | POST | `/predict` de Python | `200` | Calcular una predicción ficticia (llamada directa) |
 | GET | `/api/subjects` | `200` | Listar asignaturas |
 | POST | `/api/subjects` | `201` | Crear una asignatura (`name`, `difficulty`: `EASY`, `MEDIUM` o `HARD`) |
+| GET | `/api/notifications` | `200` | Listar notificaciones académicas ordenadas de más reciente a más antigua |
 | GET | `/students/{id}/report?format=csv\|json` | `200` | Descargar el informe académico del estudiante |
 | POST | `/reports/{format}` de Python | `200` | Generar el contenido de un informe (`csv` o `json`) |
 | GET | `/subjects` | `200` | Vista web de gestión de asignaturas |

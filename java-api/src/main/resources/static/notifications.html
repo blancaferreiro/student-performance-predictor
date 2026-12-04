@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notifications - Student Performance Predictor</title>
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+    <header class="site-header">
+        <div class="inner">
+            <h1>Notifications</h1>
+            <p class="introduction">Academic events recorded through the Observer pattern.</p>
+            <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                <a class="header-link" href="/">← Back to students</a>
+                <a class="header-link" href="/subjects">Manage subjects →</a>
+                <a class="header-link" href="/courses">Manage courses →</a>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <section class="panel">
+            <h2>Academic notifications</h2>
+            <p>
+                Enrollments and grade changes are stored by two independent
+                observers: one for notifications and one for the activity log.
+            </p>
+            <p id="message" role="status"></p>
+            <div id="notification-list"></div>
+        </section>
+    </main>
+
+    <script src="/notifications.js"></script>
+</body>
+</html>

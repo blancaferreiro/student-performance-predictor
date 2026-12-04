@@ -38,3 +38,29 @@ CREATE TABLE IF NOT EXISTS enrollments (
   FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE CASCADE,
   FOREIGN KEY (course_id) REFERENCES courses(id) ON DELETE RESTRICT
 );
+
+-- Patrón Observer: notificaciones y historial de actividad.
+CREATE TABLE IF NOT EXISTS notifications (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  event_type VARCHAR(50) NOT NULL,
+  student_id INT NULL,
+  student_name VARCHAR(255) NULL,
+  subject_id BIGINT NULL,
+  subject_name VARCHAR(255) NULL,
+  course_id INT NULL,
+  course_name VARCHAR(100) NULL,
+  grade DOUBLE NULL,
+  description VARCHAR(500) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_notifications_created_at (created_at)
+);
+
+CREATE TABLE IF NOT EXISTS activity_log (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  event_type VARCHAR(50) NOT NULL,
+  student_id INT NULL,
+  student_name VARCHAR(255) NULL,
+  description VARCHAR(500) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_activity_log_created_at (created_at)
+);

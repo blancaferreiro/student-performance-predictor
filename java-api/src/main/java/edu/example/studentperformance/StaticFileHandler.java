@@ -28,6 +28,9 @@ public class StaticFileHandler implements HttpHandler {
             path = "/subject.html";
         } else if ("/courses".equals(path) || "/courses/".equals(path)) {
             path = "/courses.html";
+        } else if ("/notifications".equals(path)
+                || "/notifications/".equals(path)) {
+            path = "/notifications.html";
         }
 
         // La lista cerrada evita servir por accidente otros recursos del classpath.
@@ -67,6 +70,12 @@ public class StaticFileHandler implements HttpHandler {
             return true;
         }
         if ("/courses.js".equals(path)) {
+            return true;
+        }
+        if ("/notifications.html".equals(path)) {
+            return true;
+        }
+        if ("/notifications.js".equals(path)) {
             return true;
         }
         if ("/style.css".equals(path)) {

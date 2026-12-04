@@ -125,3 +125,36 @@ Content-Type: application/json
         }
     ]
 }
+
+###
+
+### List academic notifications (newest first)
+GET http://localhost:8080/api/notifications
+
+###
+
+### Create an enrollment directly to trigger Observer events
+POST http://localhost:8080/api/enrollments
+Content-Type: application/json
+
+{
+    "studentId": 1,
+    "subjectId": 2,
+    "courseId": 1,
+    "studyHours": 10,
+    "grade": 7.5
+}
+
+###
+
+### Register or update a grade directly to trigger Observer events
+PUT http://localhost:8080/api/enrollments/1/2/1
+Content-Type: application/json
+
+{
+    "studentId": 1,
+    "subjectId": 2,
+    "courseId": 1,
+    "studyHours": 10,
+    "grade": 8.5
+}

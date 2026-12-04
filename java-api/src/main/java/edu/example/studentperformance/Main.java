@@ -16,6 +16,16 @@ public class Main {
         CourseRepository courseRepository = new CourseRepository();
         EnrollmentRepository enrollmentRepository = new EnrollmentRepository();
 
+        Database.initializeSchema();
+
+        AcademicEventPublisher eventPublisher = new AcademicEventPublisher();
+        eventPublisher.register(
+                new NotificationObserver(new NotificationRepository())
+        );
+        eventPublisher.register(
+                new ActivityLogObserver(new ActivityLogRepository())
+        );
+
         AppConfig config = AppConfig.getInstance();
         ReportClient reportClient = new ReportClient(config.getReportServiceUrl());
         ReportGenerator reportGenerator = new PythonReportAdapter(reportClient);
@@ -41,7 +51,8 @@ public class Main {
         StudentService service = new StudentService(
                 repository,
                 subjectRepository,
-                courseRepository
+                courseRepository,
+                eventPublisher
         );
 
         StudentController controller = new StudentController(
@@ -59,11 +70,18 @@ public class Main {
                 enrollmentRepository,
                 repository,
                 subjectRepository,
-                courseRepository
+                courseRepository,
+                eventPublisher
         );
 
         EnrollmentController enrollmentController =
                 new EnrollmentController(enrollmentService);
+
+        NotificationService notificationService = new NotificationService(
+                new NotificationRepository()
+        );
+        NotificationController notificationController =
+                new NotificationController(notificationService);
 
         HttpServer server = HttpServer.create(
                 new InetSocketAddress(8080), 0
@@ -74,9 +92,11 @@ public class Main {
         server.createContext("/api/courses", courseController);
         server.createContext("/api/enrollments", enrollmentController);
         server.createContext("/api/predict", predictionController);
+        server.createContext("/api/notifications", notificationController);
 
         server.createContext("/subjects", new StaticFileHandler());
         server.createContext("/courses", new StaticFileHandler());
+        server.createContext("/notifications", new StaticFileHandler());
         server.createContext("/", new StaticFileHandler());
 
         server.start();

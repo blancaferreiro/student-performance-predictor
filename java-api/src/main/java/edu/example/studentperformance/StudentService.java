@@ -12,15 +12,18 @@ public class StudentService {
     private final StudentRepository repository;
     private final SubjectRepository subjectRepository;
     private final CourseRepository courseRepository;
+    private final AcademicEventPublisher eventPublisher;
 
     public StudentService(
             StudentRepository repository,
             SubjectRepository subjectRepository,
-            CourseRepository courseRepository) {
+            CourseRepository courseRepository,
+            AcademicEventPublisher eventPublisher) {
 
         this.repository = repository;
         this.subjectRepository = subjectRepository;
         this.courseRepository = courseRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     public List<Student> getAllStudents() {
@@ -44,7 +47,15 @@ public class StudentService {
 
         validateStudent(student);
 
-        return repository.create(student);
+        Student created = repository.create(student);
+
+        publishEnrollmentChanges(
+                created,
+                List.of(),
+                created.getEnrollments()
+        );
+
+        return created;
     }
 
     public Student updateStudent(int id, Student student) {
@@ -60,11 +71,25 @@ public class StudentService {
 
         validateStudent(student);
 
+        List<Enrollment> previousEnrollments =
+                existing.getEnrollments() == null
+                        ? List.of()
+                        : new ArrayList<>(existing.getEnrollments());
+
         Student updated = repository.update(id, student);
 
         if (updated == null) {
             throw new NoSuchElementException("Student not found");
         }
+
+        Student saved = repository.findById(id);
+        Student eventStudent = saved == null ? updated : saved;
+
+        publishEnrollmentChanges(
+                eventStudent,
+                previousEnrollments,
+                eventStudent.getEnrollments()
+        );
 
         return updated;
     }
@@ -75,6 +100,29 @@ public class StudentService {
         }
 
         return true;
+    }
+
+    private void publishEnrollmentChanges(
+            Student student,
+            List<Enrollment> before,
+            List<Enrollment> after) {
+
+        List<AcademicEvent> events = EnrollmentEventDetector.detect(
+                student,
+                before,
+                after,
+                subjectId -> {
+                    Subject subject = subjectRepository.findById(
+                            subjectId.longValue());
+                    return subject == null ? null : subject.getName();
+                },
+                courseId -> {
+                    Course course = courseRepository.findById(courseId);
+                    return course == null ? null : course.getName();
+                }
+        );
+
+        eventPublisher.publishAll(events);
     }
 
     private void validateStudent(Student student) {

@@ -1,10 +1,10 @@
 # Contexto del proyecto — Student Performance Predictor
 
 > Documento local para reanudar sesiones con poco contexto.
-> Última actualización: 2026-12-03.
+> Última actualización: 2026-12-04.
 > Rama: `dev-raul`. Último commit: `9f1a801`.
-> Estado: Prácticas 6 y 7 completas. Práctica 8 parcial: Repository y Strategy
-> implementados; Observer y Decorator pendientes. Cambios sin commit.
+> Estado: Prácticas 6 y 7 completas. Práctica 8 parcial: Repository, Strategy
+> y Observer implementados; Decorator pendiente. Cambios sin commit.
 
 ## 1. Objetivo y stack
 
@@ -42,6 +42,11 @@ Flujo: navegador → Java `:8080` (datos, informes y predicciones); Java → Pyt
     `ReportService`, `AcademicReport`, `ReportRecord`, `ReportResult`, `ReportFormat`.
   - Predicción: `PredictionClient`, `PredictionService`, `PredictionController`,
     `PredictionResult` (proxy Java → Python con estrategia).
+  - Observer: `AcademicEvent`, `AcademicEventType`, `AcademicObserver`,
+    `AcademicEventPublisher`, `EnrollmentEventDetector`, `Notification`,
+    `NotificationObserver`, `NotificationRepository`, `NotificationService`,
+    `NotificationController`, `ActivityLogEntry`, `ActivityLogObserver`,
+    `ActivityLogRepository`.
 - `python-api/app/`: predicción (`main.py`, `predictor/predictor_subject.py`).
   `predictor/strategies.py`: patrón Strategy (`basic`, `difficulty`, `historical`)
   con selector separado de los algoritmos.
@@ -52,6 +57,10 @@ Flujo: navegador → Java `:8080` (datos, informes y predicciones); Java → Pyt
   - `app/report_builder.py`: generación CSV/JSON.
   - `tests/test_report_builder.py`: tests unitarios.
 - Frontend: `java-api/src/main/resources/static/` (`app.js`, `subject.js`, HTML y CSS).
+
+Tablas MySQL adicionales del patrón Observer: `notifications` y `activity_log`.
+Se crean de forma idempotente desde `Database.initializeSchema()` y en
+`db/init/01-schema.sql`; no se modifican las tablas académicas existentes.
 
 ## 3. Modelo de datos
 
@@ -100,6 +109,7 @@ Java:
 - `GET /students/{id}/report?format=csv|json` → descarga con `Content-Disposition`.
 - `POST /api/predict` → predicción (Java reúne horas, dificultad e historial y llama a Python).
 - `GET /api/subjects`, `POST /api/subjects` (`difficulty`: `EASY|MEDIUM|HARD`).
+- `GET /api/notifications` → notificaciones académicas de más reciente a más antigua.
 - `GET /subjects` → vista web.
 - Errores: `400` entrada inválida, `404` no encontrado, `405` método no permitido,
   `503` microservicio Python no disponible.
@@ -177,6 +187,13 @@ En Docker, `PREDICTION_SERVICE_URL` apunta a `http://python-service:8000`.
 - `POST /predict` con 5 horas y `MEDIUM`: `{"predicted_grade":0.75,"strategy_used":"difficulty"}`.
 - Predicción por asignatura con 12 horas y `MEDIUM`: `1.8`.
 - Tests de estrategias: `cd python-api && python -m unittest discover -s tests -v`: 10 tests OK.
+- Tests de Observer: `cd java-api && mvn test`: 9 tests OK (`EnrollmentEventDetectorTest` y `AcademicEventPublisherTest`).
+- Smoke test Docker: `GET /api/notifications` → `200 []`; alta de matrícula con nota generó
+  `ENROLLMENT_CREATED` + `GRADE_REGISTERED`; cambio de nota generó `GRADE_UPDATED`;
+  operación inválida devolvió `400` sin crear notificación. Ambos observadores
+  persistieron 3 filas en `notifications` y 3 en `activity_log`. Los datos de prueba
+  se eliminaron después; estudiantes y matrículas previos intactos.
+- Vista `/notifications` y `notifications.js` sirven `200` desde Java.
 - Informes CSV y JSON por Java: `200`, `Content-Disposition` correcto y contenido generado por Python.
 - Formato inválido: `400`. Servicio de informes caído: `503`; predicciones siguen funcionando.
 - Datos de prueba actuales: asignatura `Algoritmos` (id 1), estudiantes `Ana` (id 2)
@@ -196,7 +213,7 @@ En Docker, `PREDICTION_SERVICE_URL` apunta a `http://python-service:8000`.
 
 Ver la sección 12 para el detalle de las HU pendientes de la Práctica 8.
 
-- Completar HU-03 (Observer) y HU-04 (Decorator) de la Práctica 8.
+- Completar HU-04 (Decorator) de la Práctica 8.
 - Hacer commit de HU-05 (solo si se solicita).
 - Opcional: limpiar los datos de prueba (`Algoritmos`, `Ana`, `Luis`).
 - Opcional: añadir tests Java para el Adapter y el endpoint de informes.
@@ -323,30 +340,30 @@ las funcionalidades anteriores.
 | --- | --- | --- |
 | HU-01 Repository | Cumple | `Repository.java`, `StudentRepository.java`, `SubjectRepository.java`, `CourseRepository.java`, `EnrollmentRepository.java`; controladores sin SQL; CRUD web (matrículas dentro del formulario de estudiante) |
 | HU-02 Strategy | Cumple | `python-api/app/predictor/strategies.py`, `python-api/app/main.py`, `PredictionService.java`, selector `#prediction-strategy` en `static/index.html` y `static/app.js` |
-| HU-03 Observer | No cumple | No existen clases Observer/Notification/Activity, ni tablas, endpoint o vista `Notifications` |
+| HU-03 Observer | Cumple | `AcademicObserver`, `AcademicEventPublisher`, `NotificationObserver`, `ActivityLogObserver`, `EnrollmentEventDetector`, `notifications`/`activity_log`, `GET /api/notifications`, `static/notifications.html` y `static/notifications.js` |
 | HU-04 Decorator | No cumple | No existen decoradores ni campos de estadísticas/predicciones/resumen en `report-api`; la web solo ofrece enlaces CSV/JSON |
 
 ## 12. Implementación pendiente de la Práctica 8
 
 ### 12.1 HU-03 — Observer
 
-- [ ] Interfaz de observador con un método tipo `onEvent(AcademicEvent)`.
-- [ ] Modelo `AcademicEvent` con tipo, `studentId`, descripción y fecha/hora;
+- [x] Interfaz de observador con un método tipo `onEvent(AcademicEvent)`.
+- [x] Modelo `AcademicEvent` con tipo, `studentId`, descripción y fecha/hora;
       datos opcionales de asignatura, curso y nota.
-- [ ] Tipos de evento: matrícula creada, nota registrada y nota modificada.
-- [ ] Gestor/registro de observadores en Java (lista de observadores y `notify`).
-- [ ] Emitir eventos solo después de que la operación académica se complete
+- [x] Tipos de evento: matrícula creada, nota registrada y nota modificada.
+- [x] Gestor/registro de observadores en Java (lista de observadores y `notify`).
+- [x] Emitir eventos solo después de que la operación académica se complete
       correctamente (`StudentService`/`EnrollmentService`).
-- [ ] Observador 1: persistir notificaciones en MySQL (tabla `notifications`).
-- [ ] Observador 2: persistir un historial de actividad (tabla `activity_log` o
-      similar).
-- [ ] Añadir las tablas al esquema `db/init/01-schema.sql` y, si hace falta,
-      migración idempotente en `Database.java`.
-- [ ] Repositorio(s) para notificaciones y actividad.
-- [ ] Endpoint REST `GET /api/notifications` ordenado de más reciente a más
+- [x] Observador 1: persistir notificaciones en MySQL (tabla `notifications`).
+- [x] Observador 2: persistir un historial de actividad (tabla `activity_log`).
+- [x] Añadir las tablas al esquema `db/init/01-schema.sql` y migración
+      idempotente en `Database.initializeSchema()`.
+- [x] Repositorio(s) para notificaciones y actividad.
+- [x] Endpoint REST `GET /api/notifications` ordenado de más reciente a más
       antigua.
-- [ ] Sección `Notifications` en la web, enlace en la navegación y JS de carga.
-- [ ] Tests mínimos: se emite al completar y no se emite si la operación falla.
+- [x] Sección `Notifications` en la web, enlace en la navegación y JS de carga.
+- [x] Tests mínimos: `EnrollmentEventDetectorTest` y
+      `AcademicEventPublisherTest`.
 
 ### 12.2 HU-04 — Decorator
 

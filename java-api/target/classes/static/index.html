@@ -15,6 +15,7 @@
             <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
                 <a class="header-link" href="/subjects">Manage subjects →</a>
                 <a class="header-link" href="/courses">Manage courses →</a>
+                <a class="header-link" href="/notifications">Notifications →</a>
             </div>
         </div>
     </header>
@@ -62,6 +63,18 @@
 
         <section class="panel">
             <h2>Students</h2>
+
+            <div class="prediction-strategy">
+                <label for="prediction-strategy">Prediction strategy</label>
+                <select id="prediction-strategy">
+                    <option value="difficulty" selected>
+                        Difficulty-adjusted (default)
+                    </option>
+                    <option value="basic">Basic</option>
+                    <option value="historical">Historical</option>
+                </select>
+            </div>
+
             <div id="student-list"></div>
         </section>
     </main>

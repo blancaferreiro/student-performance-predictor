@@ -13,17 +13,20 @@ public class EnrollmentService {
     private final StudentRepository studentRepository;
     private final SubjectRepository subjectRepository;
     private final CourseRepository courseRepository;
+    private final AcademicEventPublisher eventPublisher;
 
     public EnrollmentService(
             EnrollmentRepository repository,
             StudentRepository studentRepository,
             SubjectRepository subjectRepository,
-            CourseRepository courseRepository) {
+            CourseRepository courseRepository,
+            AcademicEventPublisher eventPublisher) {
 
         this.repository = repository;
         this.studentRepository = studentRepository;
         this.subjectRepository = subjectRepository;
         this.courseRepository = courseRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     public List<Enrollment> getAllEnrollments() {
@@ -55,14 +58,24 @@ public class EnrollmentService {
             );
         }
 
-        return repository.create(enrollment);
+        Enrollment created = repository.create(enrollment);
+
+        Student student = studentRepository.findById(
+                created.getStudentId()
+        );
+
+        publishEnrollmentChanges(student, List.of(), List.of(created));
+
+        return created;
     }
 
     public Enrollment updateEnrollment(
             EnrollmentId id,
             Enrollment enrollment) {
 
-        if (repository.findById(id) == null) {
+        Enrollment existing = repository.findById(id);
+
+        if (existing == null) {
             throw new NoSuchElementException("Enrollment not found");
         }
 
@@ -86,6 +99,14 @@ public class EnrollmentService {
             throw new NoSuchElementException("Enrollment not found");
         }
 
+        Student student = studentRepository.findById(id.studentId());
+
+        publishEnrollmentChanges(
+                student,
+                List.of(existing),
+                List.of(updated)
+        );
+
         return updated;
     }
 
@@ -93,6 +114,29 @@ public class EnrollmentService {
         if (!repository.delete(id)) {
             throw new NoSuchElementException("Enrollment not found");
         }
+    }
+
+    private void publishEnrollmentChanges(
+            Student student,
+            List<Enrollment> before,
+            List<Enrollment> after) {
+
+        List<AcademicEvent> events = EnrollmentEventDetector.detect(
+                student,
+                before,
+                after,
+                subjectId -> {
+                    Subject subject = subjectRepository.findById(
+                            subjectId.longValue());
+                    return subject == null ? null : subject.getName();
+                },
+                courseId -> {
+                    Course course = courseRepository.findById(courseId);
+                    return course == null ? null : course.getName();
+                }
+        );
+
+        eventPublisher.publishAll(events);
     }
 
     private void validateEnrollment(Enrollment enrollment) {
