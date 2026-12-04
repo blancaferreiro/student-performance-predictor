@@ -45,7 +45,8 @@ public class Main {
                 repository,
                 subjectRepository,
                 courseRepository,
-                reportGenerator
+                reportGenerator,
+                predictionService
         );
 
         StudentService service = new StudentService(

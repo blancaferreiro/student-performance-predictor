@@ -13,6 +13,7 @@ import java.io.OutputStream;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.NoSuchElementException;
+import java.util.Set;
 
 public class StudentController implements HttpHandler {
 
@@ -146,11 +147,14 @@ public class StudentController implements HttpHandler {
             return;
         }
 
-        String formatParam = queryParameter(
-                exchange.getRequestURI().getQuery(), "format");
+        String query = exchange.getRequestURI().getQuery();
+        String formatParam = queryParameter(query, "format");
+        String decoratorsParam = queryParameter(query, "decorators");
 
         try {
-            ReportResult result = reportFacade.generateReport(id, formatParam);
+            Set<ReportExtra> extras = ReportExtra.parse(decoratorsParam);
+            ReportResult result = reportFacade.generateReport(
+                    id, formatParam, extras);
             sendReport(exchange, result);
 
         } catch (IllegalArgumentException exception) {

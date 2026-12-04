@@ -8,7 +8,7 @@ import java.util.NoSuchElementException;
 /**
  * Prepara el contexto académico y delega el cálculo en el microservicio Python.
  */
-public class PredictionService {
+public class PredictionService implements PredictionProvider {
 
     private final PredictionClient client;
     private final StudentRepository studentRepository;
@@ -24,6 +24,7 @@ public class PredictionService {
         this.subjectRepository = subjectRepository;
     }
 
+    @Override
     public PredictionResult predict(
             int studentId,
             long subjectId,

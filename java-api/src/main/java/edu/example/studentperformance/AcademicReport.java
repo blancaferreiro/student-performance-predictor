@@ -8,6 +8,7 @@ public abstract class AcademicReport {
     protected final String studentName;
     protected final String academicYear;
     protected final List<ReportRecord> records;
+    private ReportExtras extras;
 
     public AcademicReport(
             int studentId,
@@ -18,6 +19,7 @@ public abstract class AcademicReport {
         this.studentName = studentName;
         this.academicYear = academicYear;
         this.records = records;
+        this.extras = new ReportExtras();
     }
 
     public abstract String getFormat();
@@ -36,5 +38,13 @@ public abstract class AcademicReport {
 
     public List<ReportRecord> getRecords() {
         return records;
+    }
+
+    public ReportExtras getExtras() {
+        return extras;
+    }
+
+    public void setExtras(ReportExtras extras) {
+        this.extras = extras != null ? extras : new ReportExtras();
     }
 }

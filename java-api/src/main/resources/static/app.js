@@ -408,14 +408,64 @@ function renderStudents(students) {
 
         const reports = document.createElement("div");
         reports.className = "report-actions";
-        reports.appendChild(createReportLink(
-            "Report CSV",
-            "/students/" + student.id + "/report?format=csv"
-        ));
-        reports.appendChild(createReportLink(
-            "Report JSON",
-            "/students/" + student.id + "/report?format=json"
-        ));
+
+        const formatSelect = document.createElement("select");
+        formatSelect.className = "report-format";
+
+        const csvOption = document.createElement("option");
+        csvOption.value = "csv";
+        csvOption.textContent = "CSV";
+        formatSelect.appendChild(csvOption);
+
+        const jsonOption = document.createElement("option");
+        jsonOption.value = "json";
+        jsonOption.textContent = "JSON";
+        formatSelect.appendChild(jsonOption);
+
+        const statisticsOption = createReportOption(
+            "report-statistics-" + student.id,
+            "Statistics"
+        );
+        const predictionsOption = createReportOption(
+            "report-predictions-" + student.id,
+            "Predictions"
+        );
+        const summaryOption = createReportOption(
+            "report-summary-" + student.id,
+            "Performance summary"
+        );
+
+        const downloadButton = createButton("Download report", () => {
+            const extras = [];
+
+            if (statisticsOption.input.checked) {
+                extras.push("statistics");
+            }
+
+            if (predictionsOption.input.checked) {
+                extras.push("predictions");
+            }
+
+            if (summaryOption.input.checked) {
+                extras.push("summary");
+            }
+
+            let url =
+                "/students/" + student.id +
+                "/report?format=" + encodeURIComponent(formatSelect.value);
+
+            if (extras.length > 0) {
+                url += "&decorators=" + encodeURIComponent(extras.join(","));
+            }
+
+            window.location.href = url;
+        });
+
+        reports.appendChild(formatSelect);
+        reports.appendChild(statisticsOption.label);
+        reports.appendChild(predictionsOption.label);
+        reports.appendChild(summaryOption.label);
+        reports.appendChild(downloadButton);
         card.appendChild(reports);
 
         studentList.appendChild(card);
@@ -434,13 +484,18 @@ function createButton(label, clickHandler) {
     return button;
 }
 
-function createReportLink(label, href) {
-    const link = document.createElement("a");
-    link.className = "report-link";
-    link.href = href;
-    link.textContent = label;
-    link.setAttribute("download", "");
-    return link;
+function createReportOption(id, labelText) {
+    const label = document.createElement("label");
+    label.className = "report-option";
+
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.id = id;
+
+    label.appendChild(input);
+    label.appendChild(document.createTextNode(" " + labelText));
+
+    return { label: label, input: input };
 }
 
 function startEdit(studentId) {

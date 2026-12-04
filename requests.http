@@ -108,6 +108,21 @@ GET http://localhost:8080/students/1/report?format=json
 
 ###
 
+### Download student report with statistics (Decorator)
+GET http://localhost:8080/students/1/report?format=csv&decorators=statistics
+
+###
+
+### Download student report with predictions and performance summary
+GET http://localhost:8080/students/1/report?format=json&decorators=predictions,summary
+
+###
+
+### Download student report with every extra enabled
+GET http://localhost:8080/students/1/report?format=csv&decorators=statistics,predictions,summary
+
+###
+
 ### Call the report service directly
 POST http://localhost:8001/reports/csv
 Content-Type: application/json

@@ -247,6 +247,19 @@ curl "http://localhost:8080/students/1/report?format=json" -o report_1.json
 
 El informe incluye los datos del estudiante y sus matrículas con curso, año académico y nota. El contenido final lo genera siempre el microservicio Python de informes.
 
+Los informes admiten extras combinables mediante el patrón **Decorator**. El parámetro `decorators` acepta una lista separada por comas con `statistics`, `predictions` y `summary`:
+
+```bash
+curl "http://localhost:8080/students/1/report?format=json&decorators=statistics,predictions,summary" -o report_1.json
+curl "http://localhost:8080/students/1/report?format=csv&decorators=statistics" -o report_1.csv
+```
+
+- `statistics`: número total de matrículas, aprobadas, suspensas y nota media (solo matrículas con nota).
+- `predictions`: predicciones de las matrículas del curso académico más reciente mediante el microservicio Python, con la estrategia `difficulty`.
+- `summary`: mejor y peor asignatura, notas y número de cursos académicos.
+
+Sin `decorators` se descarga el informe básico. Un decorador desconocido devuelve `400`. Si el servicio de predicciones no está disponible, el informe se genera igualmente e indica la incidencia en la sección de predicciones.
+
 ## Puntos de control didácticos
 
 1. Comprobar que Docker Desktop está iniciado.
@@ -279,7 +292,7 @@ Después, recargar el navegador sin caché (Cmd + Shift + R en Mac; Ctrl + Shift
 | GET | `/api/subjects` | `200` | Listar asignaturas |
 | POST | `/api/subjects` | `201` | Crear una asignatura (`name`, `difficulty`: `EASY`, `MEDIUM` o `HARD`) |
 | GET | `/api/notifications` | `200` | Listar notificaciones académicas ordenadas de más reciente a más antigua |
-| GET | `/students/{id}/report?format=csv\|json` | `200` | Descargar el informe académico del estudiante |
+| GET | `/students/{id}/report?format=csv\|json&decorators=...` | `200` | Descargar el informe académico con extras opcionales (`statistics`, `predictions`, `summary`) |
 | POST | `/reports/{format}` de Python | `200` | Generar el contenido de un informe (`csv` o `json`) |
 | GET | `/subjects` | `200` | Vista web de gestión de asignaturas |
 

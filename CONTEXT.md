@@ -3,8 +3,8 @@
 > Documento local para reanudar sesiones con poco contexto.
 > Última actualización: 2026-12-04.
 > Rama: `dev-raul`. Último commit: `9f1a801`.
-> Estado: Prácticas 6 y 7 completas. Práctica 8 parcial: Repository, Strategy
-> y Observer implementados; Decorator pendiente. Cambios sin commit.
+> Estado: Prácticas 6, 7 y 8 completas. Repository, Strategy, Observer y
+> Decorator implementados. Cambios sin commit.
 
 ## 1. Objetivo y stack
 
@@ -14,7 +14,8 @@ Ejemplo didáctico de arquitectura por capas y microservicios:
 - Python calcula predicciones ficticias de notas.
 - Python genera informes académicos en CSV y JSON.
 - MySQL persiste estudiantes, asignaturas y matrículas.
-- Java integra el servicio de informes mediante el patrón Adapter.
+- Java integra el servicio de informes mediante Adapter, Factory, Facade y
+  Decorator.
 
 | Componente | Tecnología | Puerto | Rol |
 | --- | --- | --- | --- |
@@ -23,7 +24,8 @@ Ejemplo didáctico de arquitectura por capas y microservicios:
 | Informes | FastAPI | `8001` | `POST /reports/{format}` |
 | MySQL | MySQL 8.4 | `3306` | Persistencia |
 
-Flujo: navegador → Java `:8080` (datos, informes y predicciones); Java → Python `:8000` para las predicciones.
+Flujo: navegador → Java `:8080` (datos, informes y predicciones); Java → Python
+`:8000` para predicciones y `:8001` para informes.
 
 ## 2. Archivos clave
 
@@ -39,7 +41,12 @@ Flujo: navegador → Java `:8080` (datos, informes y predicciones); Java → Pyt
   - `Database.java`: creación de tablas y migración idempotente.
   - `Enrollment.java`, `Student.java`, `Subject.java`: dominio.
   - Adapter de informes: `ReportGenerator`, `PythonReportAdapter`, `ReportClient`,
-    `ReportService`, `AcademicReport`, `ReportRecord`, `ReportResult`, `ReportFormat`.
+    `AcademicReport`, `ReportRecord`, `ReportResult`, `ReportFormat`.
+  - Decorator de informes: `ReportExtras`, `ReportStatistics`, `ReportPrediction`,
+    `ReportPerformanceSummary`, `ReportExtra`, `ReportDecorator`,
+    `StatisticsReportDecorator`, `PredictionReportDecorator`,
+    `PerformanceSummaryReportDecorator`, `ReportDecoratorFactory`,
+    `PredictionProvider`.
   - Predicción: `PredictionClient`, `PredictionService`, `PredictionController`,
     `PredictionResult` (proxy Java → Python con estrategia).
   - Observer: `AcademicEvent`, `AcademicEventType`, `AcademicObserver`,
@@ -53,9 +60,10 @@ Flujo: navegador → Java `:8080` (datos, informes y predicciones); Java → Pyt
 - `python-api/tests/test_strategies.py`: tests unitarios de las estrategias.
 - `report-api/`: microservicio independiente de informes.
   - `app/main.py`: endpoint y `GET /health`.
-  - `app/models.py`: modelos Pydantic.
-  - `app/report_builder.py`: generación CSV/JSON.
-  - `tests/test_report_builder.py`: tests unitarios.
+  - `app/models.py`: modelos Pydantic, incluidos los extras `statistics`,
+    `predictions` y `summary`.
+  - `app/report_builder.py`: generación CSV/JSON con extras opcionales.
+  - `tests/test_report_builder.py`: tests unitarios del informe básico y extras.
 - Frontend: `java-api/src/main/resources/static/` (`app.js`, `subject.js`, HTML y CSS).
 
 Tablas MySQL adicionales del patrón Observer: `notifications` y `activity_log`.
@@ -86,8 +94,9 @@ factor: EASY=1.2, MEDIUM=1.0, HARD=0.8
 - `ReportGenerator`: interfaz estable que consume el backend.
 - `PythonReportAdapter`: implementa la interfaz y transforma Java → Python.
 - `ReportClient`: único punto que conoce la URL y el JSON de Python.
-- `ReportService`: construye `AcademicReport` desde `Student` y `Subject`.
-- `StudentController` depende de `ReportService`, no de `ReportClient`.
+- `AcademicReportFacade`: construye `AcademicReport` desde `Student` y `Subject`,
+  aplica los decoradores seleccionados y delega en `ReportGenerator`.
+- `StudentController` depende de `AcademicReportFacade`, no de `ReportClient`.
 
 Mapeo Adapter:
 
@@ -100,13 +109,32 @@ Mapeo Adapter:
 | `course` | `course` |
 | `academicYear` | `academic_year` (registro) |
 | `grade` | `score` |
+| `ReportExtras` | `statistics` / `predictions` / `summary` |
+
+## 4.1 Patrón Decorator (informes)
+
+- `AcademicReport` incorpora `ReportExtras` con las secciones opcionales.
+- `ReportDecorator` envuelve otro `AcademicReport` y delega los datos básicos.
+- Decoradores concretos:
+  - `StatisticsReportDecorator`: total, aprobadas, suspensas y media (solo notas).
+  - `PredictionReportDecorator`: predicciones del curso más reciente; usa
+    `PredictionProvider`/`PredictionService` y la estrategia `difficulty`.
+  - `PerformanceSummaryReportDecorator`: mejor/peor asignatura y número de cursos;
+    añade mensaje cuando faltan notas.
+- `ReportDecoratorFactory` aplica la cadena de decoradores según los extras
+  solicitados; no hay una clase por combinación.
+- `PythonReportAdapter` transforma los extras a `statistics`, `predictions` y
+  `summary`; `report-api` los renderiza.
+- Si falla la predicción, el informe se genera igualmente con un mensaje en esa
+  sección.
 
 ## 5. Contratos HTTP
 
 Java:
 
 - `GET /students`, `GET /students/{id}`, `POST /students`, `PUT /students/{id}`, `DELETE /students/{id}`.
-- `GET /students/{id}/report?format=csv|json` → descarga con `Content-Disposition`.
+- `GET /students/{id}/report?format=csv|json&decorators=statistics,predictions,summary`
+  → descarga con `Content-Disposition`; los decoradores son opcionales y combinables.
 - `POST /api/predict` → predicción (Java reúne horas, dificultad e historial y llama a Python).
 - `GET /api/subjects`, `POST /api/subjects` (`difficulty`: `EASY|MEDIUM|HARD`).
 - `GET /api/notifications` → notificaciones académicas de más reciente a más antigua.
@@ -148,6 +176,16 @@ POST /reports/csv|json
 → {"filename": "report_1.csv", "media_type": "...", "content": "..."}
 ```
 
+Informe decorado (`:8080`):
+
+```text
+GET /students/1/report?format=json&decorators=statistics,predictions,summary
+→ JSON con "statistics", "predictions" y "summary" además de los datos básicos
+```
+
+Los extras son opcionales y combinables. Valores admitidos: `statistics`,
+`predictions`, `summary`. Un valor desconocido devuelve `400`.
+
 ## 6. Ejecución
 
 Docker (recomendado):
@@ -183,11 +221,14 @@ En Docker, `PREDICTION_SERVICE_URL` apunta a `http://python-service:8000`.
 
 - `docker compose up --build -d`: los 4 servicios arrancan; Java espera a MySQL y a reportes.
 - Compilación Java correcta con Maven y Java 21.
-- `cd report-api && python -m unittest discover -s tests -v`: 2 tests OK.
+- `cd report-api && python -m unittest discover -s tests -v`: 8 tests OK
+  (informe básico y extras).
 - `POST /predict` con 5 horas y `MEDIUM`: `{"predicted_grade":0.75,"strategy_used":"difficulty"}`.
 - Predicción por asignatura con 12 horas y `MEDIUM`: `1.8`.
 - Tests de estrategias: `cd python-api && python -m unittest discover -s tests -v`: 10 tests OK.
 - Tests de Observer: `cd java-api && mvn test`: 9 tests OK (`EnrollmentEventDetectorTest` y `AcademicEventPublisherTest`).
+- Tests de Decorator y Adapter: `cd java-api && mvn test`: 19 tests OK
+  (`ReportDecoratorTest` y `PythonReportAdapterTest` incluidos).
 - Smoke test Docker: `GET /api/notifications` → `200`; alta de matrícula con nota generó
   `ENROLLMENT_CREATED` + `GRADE_REGISTERED`; cambio de nota generó `GRADE_UPDATED`;
   operación inválida devolvió `400` sin crear notificación. Ambos observadores
@@ -214,14 +255,12 @@ En Docker, `PREDICTION_SERVICE_URL` apunta a `http://python-service:8000`.
 
 ## 9. Pendientes
 
-Ver la sección 12 para el detalle de las HU pendientes de la Práctica 8.
+La Práctica 8 está completa. No quedan HU pendientes de implementación.
 
-- Completar HU-04 (Decorator) de la Práctica 8.
-- Hacer commit de HU-05 (solo si se solicita).
+- Hacer commit de los cambios de la Práctica 8 (solo si se solicita).
 - Opcional: limpiar el estudiante `Observer Demo` (id 6) y sus filas de
   `notifications`/`activity_log`, y los datos de prueba seed (`Algoritmos`, `Ana`,
   `Luis`).
-- Opcional: añadir tests Java para el Adapter y el endpoint de informes.
 
 ## 10. Resumen de los enunciados (Prácticas 6, 7 y 8)
 
@@ -346,9 +385,9 @@ las funcionalidades anteriores.
 | HU-01 Repository | Cumple | `Repository.java`, `StudentRepository.java`, `SubjectRepository.java`, `CourseRepository.java`, `EnrollmentRepository.java`; controladores sin SQL; CRUD web (matrículas dentro del formulario de estudiante) |
 | HU-02 Strategy | Cumple | `python-api/app/predictor/strategies.py`, `python-api/app/main.py`, `PredictionService.java`, selector `#prediction-strategy` en `static/index.html` y `static/app.js` |
 | HU-03 Observer | Cumple | `AcademicObserver`, `AcademicEventPublisher`, `NotificationObserver`, `ActivityLogObserver`, `EnrollmentEventDetector`, `notifications`/`activity_log`, `GET /api/notifications`, `static/notifications.html` y `static/notifications.js` |
-| HU-04 Decorator | No cumple | No existen decoradores ni campos de estadísticas/predicciones/resumen en `report-api`; la web solo ofrece enlaces CSV/JSON |
+| HU-04 Decorator | Cumple | `ReportExtras`, `ReportDecorator`, `StatisticsReportDecorator`, `PredictionReportDecorator`, `PerformanceSummaryReportDecorator`, `ReportDecoratorFactory`, extras en `report-api`, controles de descarga en `static/app.js` |
 
-## 12. Implementación pendiente de la Práctica 8
+## 12. Implementación de la Práctica 8
 
 ### 12.1 HU-03 — Observer
 
@@ -372,18 +411,34 @@ las funcionalidades anteriores.
 
 ### 12.2 HU-04 — Decorator
 
-- [ ] Contrato común de informe decorable, manteniendo `AcademicReport`,
+- [x] Contrato común de informe decorable, manteniendo `AcademicReport`,
       `ReportFactory`, `PythonReportAdapter` y `AcademicReportFacade`.
-- [ ] Decorador de estadísticas: total de matrículas, aprobadas, suspensas y
+- [x] Decorador de estadísticas: total de matrículas, aprobadas, suspensas y
       media (solo matrículas con nota registrada).
-- [ ] Decorador de predicciones: predicciones de las matrículas del curso más
+- [x] Decorador de predicciones: predicciones de las matrículas del curso más
       reciente usando el microservicio Python.
-- [ ] Decorador de resumen: mejor/peor asignatura y número de cursos académicos;
+- [x] Decorador de resumen: mejor/peor asignatura y número de cursos académicos;
       indicar cuándo faltan datos.
-- [ ] Decoradores combinables sin crear una clase por combinación.
-- [ ] Ampliar `report-api/app/models.py` y `report_builder.py` para recibir y
+- [x] Decoradores combinables sin crear una clase por combinación.
+- [x] Ampliar `report-api/app/models.py` y `report_builder.py` para recibir y
       renderizar la información extra en CSV y JSON.
-- [ ] Mantener el informe básico funcionando sin decoradores.
-- [ ] Web: checkboxes independientes (estadísticas, predicciones, resumen),
+- [x] Mantener el informe básico funcionando sin decoradores.
+- [x] Web: checkboxes independientes (estadísticas, predicciones, resumen),
       selección de formato y descarga.
-- [ ] Tests de decoradores y de combinaciones.
+- [x] Tests de decoradores y de combinaciones.
+
+Implementación final:
+
+- Endpoint: `GET /students/{id}/report?format=csv|json&decorators=...`.
+- Archivos Java nuevos: `ReportExtras`, `ReportStatistics`, `ReportPrediction`,
+  `ReportPerformanceSummary`, `ReportExtra`, `ReportDecorator`,
+  `StatisticsReportDecorator`, `PredictionReportDecorator`,
+  `PerformanceSummaryReportDecorator`, `ReportDecoratorFactory`,
+  `PredictionProvider`.
+- `ReportRecord` incluye `subjectId`, `courseId` y `studyHours` para que los
+  decoradores calculen predicciones y cursos sin volver a consultar la matrícula.
+- `PredictionService` implementa `PredictionProvider`.
+- Tests: `ReportDecoratorTest` y `PythonReportAdapterTest` en Java; extras en
+  `report-api/tests/test_report_builder.py`.
+- Web: selector CSV/JSON, checkboxes de extras y botón de descarga en cada
+  estudiante.
