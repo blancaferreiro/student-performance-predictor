@@ -188,16 +188,19 @@ En Docker, `PREDICTION_SERVICE_URL` apunta a `http://python-service:8000`.
 - Predicción por asignatura con 12 horas y `MEDIUM`: `1.8`.
 - Tests de estrategias: `cd python-api && python -m unittest discover -s tests -v`: 10 tests OK.
 - Tests de Observer: `cd java-api && mvn test`: 9 tests OK (`EnrollmentEventDetectorTest` y `AcademicEventPublisherTest`).
-- Smoke test Docker: `GET /api/notifications` → `200 []`; alta de matrícula con nota generó
+- Smoke test Docker: `GET /api/notifications` → `200`; alta de matrícula con nota generó
   `ENROLLMENT_CREATED` + `GRADE_REGISTERED`; cambio de nota generó `GRADE_UPDATED`;
   operación inválida devolvió `400` sin crear notificación. Ambos observadores
-  persistieron 3 filas en `notifications` y 3 en `activity_log`. Los datos de prueba
-  se eliminaron después; estudiantes y matrículas previos intactos.
+  persistieron 3 filas en `notifications` y 3 en `activity_log`. Las notificaciones
+  se conservaron tras reiniciar `java-api`.
+- Demo visible: estudiante `Observer Demo` (id 6) con matrícula en `Algoritmos`
+  (2025-2026), nota 7.5→8.5; deja 3 notificaciones y 3 filas de actividad.
 - Vista `/notifications` y `notifications.js` sirven `200` desde Java.
 - Informes CSV y JSON por Java: `200`, `Content-Disposition` correcto y contenido generado por Python.
 - Formato inválido: `400`. Servicio de informes caído: `503`; predicciones siguen funcionando.
-- Datos de prueba actuales: asignatura `Algoritmos` (id 1), estudiantes `Ana` (id 2)
-  y `Luis` (id 9). Existía previamente el estudiante `raul` (id 1).
+- Datos de prueba actuales: asignatura `Algoritmos` (id 1); estudiantes `Ana` (id 1),
+  `Luis` (id 2), `Raúl` (id 3) y `Observer Demo` (id 6). Totales: 4 estudiantes,
+  6 matrículas, 3 notificaciones y 3 filas de actividad.
 
 ## 8. Particularidades del entorno
 
@@ -215,7 +218,9 @@ Ver la sección 12 para el detalle de las HU pendientes de la Práctica 8.
 
 - Completar HU-04 (Decorator) de la Práctica 8.
 - Hacer commit de HU-05 (solo si se solicita).
-- Opcional: limpiar los datos de prueba (`Algoritmos`, `Ana`, `Luis`).
+- Opcional: limpiar el estudiante `Observer Demo` (id 6) y sus filas de
+  `notifications`/`activity_log`, y los datos de prueba seed (`Algoritmos`, `Ana`,
+  `Luis`).
 - Opcional: añadir tests Java para el Adapter y el endpoint de informes.
 
 ## 10. Resumen de los enunciados (Prácticas 6, 7 y 8)
