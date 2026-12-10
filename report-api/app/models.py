@@ -8,6 +8,7 @@ class ReportRecord(BaseModel):
     course: str | None = None
     academic_year: str | None = None
     score: float | None = Field(default=None, ge=0, le=10)
+    study_hours: float | None = Field(default=None, ge=0)
 
 
 class ReportStatistics(BaseModel):

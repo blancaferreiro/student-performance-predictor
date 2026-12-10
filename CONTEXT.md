@@ -1,10 +1,11 @@
 # Contexto del proyecto — Student Performance Predictor
 
 > Documento local para reanudar sesiones con poco contexto.
-> Última actualización: 2026-12-04.
-> Rama: `dev-raul`. Último commit: `9f1a801`.
-> Estado: Prácticas 6, 7 y 8 completas. Repository, Strategy, Observer y
-> Decorator implementados. Cambios sin commit.
+> Última actualización: 2026-12-10.
+> Rama: `dev-raul`. Último commit: `0bd5fe7`.
+> Estado: Prácticas 6, 7, 8 y 9 completas. Repository, Strategy, Observer,
+> Decorator, Adapter, Factory, Facade y Singleton implementados. 150 pruebas
+> unitarias obligatorias añadidas. Cambios sin commit.
 
 ## 1. Objetivo y stack
 
@@ -54,16 +55,33 @@ Flujo: navegador → Java `:8080` (datos, informes y predicciones); Java → Pyt
     `NotificationObserver`, `NotificationRepository`, `NotificationService`,
     `NotificationController`, `ActivityLogEntry`, `ActivityLogObserver`,
     `ActivityLogRepository`.
+  - Repositorios en memoria para pruebas: `InMemoryStudentRepository`,
+    `InMemorySubjectRepository`, `InMemoryCourseRepository`,
+    `InMemoryEnrollmentRepository`.
+- `java-api/src/test/java/edu/example/studentperformance/`: pruebas de la
+  Práctica 9 (`SystemEntitiesTest`, `RepositoryContractsTest`,
+  `BusinessLogicMockitoTest`, `DesignPatternsTest`, `ObserverPublishingTest`,
+  `ReportDecoratorsP9Test`) junto a las pruebas existentes.
+- `java-api/src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker`:
+  `mock-maker-subclass` para evitar el auto-attach de Mockito en JDK 24.
+- `java-api/pom.xml`: JUnit 5 y Mockito 5.14.2 en scope `test`.
 - `python-api/app/`: predicción (`main.py`, `predictor/predictor_subject.py`).
   `predictor/strategies.py`: patrón Strategy (`basic`, `difficulty`, `historical`)
-  con selector separado de los algoritmos.
-- `python-api/tests/test_strategies.py`: tests unitarios de las estrategias.
+  con selector separado de los algoritmos y validación de horas no negativas.
+- `python-api/tests/test_strategies.py`: tests unitarios existentes de las
+  estrategias.
+- `python-api/tests/test_practice9_predictor.py`: 25 pruebas Pytest de las
+  estrategias, con pruebas parametrizadas.
+- `python-api/requirements-dev.txt`: `pytest==8.4.2`.
 - `report-api/`: microservicio independiente de informes.
   - `app/main.py`: endpoint y `GET /health`.
-  - `app/models.py`: modelos Pydantic, incluidos los extras `statistics`,
-    `predictions` y `summary`.
-  - `app/report_builder.py`: generación CSV/JSON con extras opcionales.
+  - `app/models.py`: modelos Pydantic, incluidos `study_hours` y los extras
+    `statistics`, `predictions` y `summary`.
+  - `app/report_builder.py`: generación CSV/JSON con `study_hours` y extras
+    opcionales.
   - `tests/test_report_builder.py`: tests unitarios del informe básico y extras.
+  - `tests/test_practice9_reports.py`: 20 pruebas Pytest de informes CSV/JSON.
+  - `requirements-dev.txt`: `pytest==8.4.2`.
 - Frontend: `java-api/src/main/resources/static/` (`app.js`, `subject.js`, HTML y CSS).
 
 Tablas MySQL adicionales del patrón Observer: `notifications` y `activity_log`.
@@ -109,6 +127,7 @@ Mapeo Adapter:
 | `course` | `course` |
 | `academicYear` | `academic_year` (registro) |
 | `grade` | `score` |
+| `studyHours` | `study_hours` |
 | `ReportExtras` | `statistics` / `predictions` / `summary` |
 
 ## 4.1 Patrón Decorator (informes)
@@ -170,7 +189,7 @@ POST /reports/csv|json
   "name": "Ana",
   "academic_year": "2025-2026",
   "records": [
-    {"subject": "Algoritmos", "course": "1º", "academic_year": "2025-2026", "score": 8.5}
+    {"subject": "Algoritmos", "course": "1º", "academic_year": "2025-2026", "score": 8.5, "study_hours": 12}
   ]
 }
 → {"filename": "report_1.csv", "media_type": "...", "content": "..."}
@@ -242,6 +261,14 @@ En Docker, `PREDICTION_SERVICE_URL` apunta a `http://python-service:8000`.
 - Datos de prueba actuales: asignatura `Algoritmos` (id 1); estudiantes `Ana` (id 1),
   `Luis` (id 2), `Raúl` (id 3) y `Observer Demo` (id 6). Totales: 4 estudiantes,
   6 matrículas, 3 notificaciones y 3 filas de actividad.
+- Práctica 9: `cd java-api && mvn test` → 124 tests OK (105 nuevos + 19 existentes).
+- Práctica 9: `cd python-api && PYTHONPATH=. python -m pytest tests -q` → 40 passed
+  (30 casos de las 25 funciones nuevas por parametrización + 10 existentes).
+- Práctica 9: `cd report-api && PYTHONPATH=. python -m pytest tests -q` → 28 passed
+  (20 nuevos + 8 existentes).
+- Práctica 9: verificación de nombres con `C:/RaulTemp/opencode/check_p9_names.py`:
+  105/105 Java, 25/25 predicciones y 20/20 informes; sin duplicados ni ausencias.
+- Las 150 pruebas son unitarias: no necesitan MySQL, FastAPI ni Docker.
 
 ## 8. Particularidades del entorno
 
@@ -255,20 +282,26 @@ En Docker, `PREDICTION_SERVICE_URL` apunta a `http://python-service:8000`.
 
 ## 9. Pendientes
 
-La Práctica 8 está completa. No quedan HU pendientes de implementación.
+Las Prácticas 6, 7, 8 y 9 están completas. No quedan HU ni pruebas obligatorias
+pendientes de implementación.
 
-- Hacer commit de los cambios de la Práctica 8 (solo si se solicita).
+- Hacer commit de los cambios de las Prácticas 8 y 9 (solo si se solicita).
 - Opcional: limpiar el estudiante `Observer Demo` (id 6) y sus filas de
   `notifications`/`activity_log`, y los datos de prueba seed (`Algoritmos`, `Ana`,
   `Luis`).
+- Opcional (no incluido en el plan aprobado): añadir los servicios
+  `java-test`, `python-test` y `python-reports-test` con perfil `tests` a
+  `compose.yaml`, y documentar los tres comandos en `README.md`. Las suites ya se
+  ejecutan en local sin Docker.
 
-## 10. Resumen de los enunciados (Prácticas 6, 7 y 8)
+## 10. Resumen de los enunciados (Prácticas 6, 7, 8 y 9)
 
 > Enunciados originales:
 >
 > - `C:\Users\Raúl\Documents\Clase\ENX\Practica 6.pdf`
 > - `C:\Users\Raúl\Documents\Clase\ENX\Practica 7.pdf`
 > - `C:\Users\Raúl\Documents\Clase\ENX\Práctica 8 - Patrones de diseño 2.pdf`
+> - `C:\Users\Raúl\Documents\Clase\ENX\Practica 9 - Pruebas unitarias.pdf`
 >
 > El modelo no puede leer PDFs directamente. El texto extraído con `pypdf`
 > quedó en `C:/RaulTemp/opencode/txt/` (directorio temporal). Si desaparece,
@@ -355,6 +388,22 @@ las funcionalidades anteriores.
   Python sigue generando el contenido final y se mantienen Factory, Adapter y
   Facade.
 
+### 10.4 Práctica 9 — Pruebas unitarias
+
+Objetivo: añadir 150 pruebas unitarias con nombres obligatorios, sin depender de
+MySQL ni de microservicios.
+
+- **HT-01 Entidades (30):** constructores, setters y validación de `Student`,
+  `Subject`, `Course`, `Enrollment` y `Difficulty`.
+- **HT-02 Repositorios (24):** contrato CRUD con repositorios en memoria.
+- **HT-03 Lógica de negocio (20):** servicios con Mockito.
+- **HT-04 Patrones (12):** Singleton, Factory, Adapter y Facade.
+- **HT-05 Observer (8):** publicación de eventos y observadores.
+- **HT-06 Decorator (11):** estadísticas, predicciones, resumen y combinaciones.
+- **HT-07 Predicciones Python (25):** estrategias y límites; al menos una
+  parametrizada.
+- **HT-08 Informes Python (20):** CSV/JSON, extras y `study_hours`.
+
 ## 11. Checklist de cumplimiento
 
 ### Práctica 6
@@ -386,6 +435,19 @@ las funcionalidades anteriores.
 | HU-02 Strategy | Cumple | `python-api/app/predictor/strategies.py`, `python-api/app/main.py`, `PredictionService.java`, selector `#prediction-strategy` en `static/index.html` y `static/app.js` |
 | HU-03 Observer | Cumple | `AcademicObserver`, `AcademicEventPublisher`, `NotificationObserver`, `ActivityLogObserver`, `EnrollmentEventDetector`, `notifications`/`activity_log`, `GET /api/notifications`, `static/notifications.html` y `static/notifications.js` |
 | HU-04 Decorator | Cumple | `ReportExtras`, `ReportDecorator`, `StatisticsReportDecorator`, `PredictionReportDecorator`, `PerformanceSummaryReportDecorator`, `ReportDecoratorFactory`, extras en `report-api`, controles de descarga en `static/app.js` |
+
+### Práctica 9
+
+| HT | Estado | Evidencia |
+| --- | --- | --- |
+| HT-01 Entidades (30) | Cumple | `SystemEntitiesTest.java`; validaciones en `Student`, `Subject`, `Course`, `Enrollment`, `Difficulty.from` |
+| HT-02 Repositorios (24) | Cumple | `RepositoryContractsTest.java`; `InMemory*Repository` |
+| HT-03 Lógica de negocio (20) | Cumple | `BusinessLogicMockitoTest.java` |
+| HT-04 Singleton/Factory/Adapter/Facade (12) | Cumple | `DesignPatternsTest.java` |
+| HT-05 Observer (8) | Cumple | `ObserverPublishingTest.java` |
+| HT-06 Decorator (11) | Cumple | `ReportDecoratorsP9Test.java` |
+| HT-07 Predicciones (25) | Cumple | `python-api/tests/test_practice9_predictor.py` |
+| HT-08 Informes (20) | Cumple | `report-api/tests/test_practice9_reports.py` |
 
 ## 12. Implementación de la Práctica 8
 
@@ -442,3 +504,55 @@ Implementación final:
   `report-api/tests/test_report_builder.py`.
 - Web: selector CSV/JSON, checkboxes de extras y botón de descarga en cada
   estudiante.
+
+## 13. Implementación de la Práctica 9 — Pruebas unitarias
+
+### 13.1 Decisiones
+
+- HT-02: repositorios en memoria (`InMemory*Repository`) en el paquete
+  `edu.example.studentperformance`, sin depender de MySQL.
+- Informes: se mantiene el contrato JSON plano (`student` = id, `name` separado);
+  el ejemplo anidado del PDF se considera ilustrativo.
+- HT-01: validaciones en las entidades con `IllegalArgumentException`; los
+  servicios conservan además sus propias validaciones.
+- `PredictionContext` rechaza `study_hours` nulo o negativo con `ValueError`.
+- `ReportRecord`/`report_builder` incluyen `study_hours`; `PythonReportAdapter`
+  envía las horas de cada matrícula.
+
+### 13.2 Distribución de pruebas
+
+| Bloque | Fichero | Pruebas |
+| --- | --- | --- |
+| Entidades | `SystemEntitiesTest.java` | 30 |
+| Repositorios | `RepositoryContractsTest.java` | 24 |
+| Lógica | `BusinessLogicMockitoTest.java` | 20 |
+| Patrones | `DesignPatternsTest.java` | 12 |
+| Observer | `ObserverPublishingTest.java` | 8 |
+| Decorator | `ReportDecoratorsP9Test.java` | 11 |
+| Predicciones | `python-api/tests/test_practice9_predictor.py` | 25 |
+| Informes | `report-api/tests/test_practice9_reports.py` | 20 |
+| **Total** | | **150** |
+
+### 13.3 Ejecución
+
+```bash
+cd java-api && mvn test
+cd python-api && PYTHONPATH=. python -m pytest tests -q
+cd report-api && PYTHONPATH=. python -m pytest tests -q
+```
+
+Resultados: Java 124 (105 nuevos + 19 existentes), predictor 40, informes 28;
+todo en verde. No se necesita MySQL, FastAPI ni Docker.
+
+### 13.4 Notas de entorno
+
+- Mockito 5.14.2 no puede auto-attach en el JDK 24 de este equipo; se fuerza
+  `mock-maker-subclass` con
+  `java-api/src/test/resources/mockito-extensions/org.mockito.plugins.MockMaker`.
+- `pytest==8.4.2` está declarado en `python-api/requirements-dev.txt` y
+  `report-api/requirements-dev.txt`.
+- Comando Maven completo:
+  `JAVA_HOME="/c/Program Files/Apache NetBeans/jdk" "/c/Program Files/Apache NetBeans/java/maven/bin/mvn" test`.
+- Los artefactos de `java-api/target/` se generan al ejecutar Maven; están
+  versionados en el repositorio, pero se restauraron para no mezclar binarios en
+  el diff de la Práctica 9.

@@ -14,8 +14,12 @@ public class Subject {
 
     public Subject(int id, String name, Difficulty difficulty) {
         this.id = id;
-        this.name = name;
-        this.difficulty = difficulty;
+        this.name = validateName(name);
+        this.difficulty = validateDifficulty(difficulty);
+    }
+
+    public Subject(int id, String name, String difficulty) {
+        this(id, name, Difficulty.from(difficulty));
     }
 
     public int getId() {
@@ -31,7 +35,7 @@ public class Subject {
     }
 
     public void setName(String name) {
-        this.name = name;
+        this.name = validateName(name);
     }
 
     public Difficulty getDifficulty() {
@@ -39,6 +43,20 @@ public class Subject {
     }
 
     public void setDifficulty(Difficulty difficulty) {
-        this.difficulty = difficulty;
+        this.difficulty = validateDifficulty(difficulty);
+    }
+
+    private static String validateName(String name) {
+        if (name == null || name.trim().isEmpty()) {
+            throw new IllegalArgumentException("Subject name is required");
+        }
+        return name;
+    }
+
+    private static Difficulty validateDifficulty(Difficulty difficulty) {
+        if (difficulty == null) {
+            throw new IllegalArgumentException("Difficulty must be EASY, MEDIUM or HARD");
+        }
+        return difficulty;
     }
 }

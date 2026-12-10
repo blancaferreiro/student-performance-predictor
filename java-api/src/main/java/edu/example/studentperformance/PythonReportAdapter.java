@@ -33,6 +33,7 @@ public class PythonReportAdapter implements ReportGenerator {
             item.addProperty("course", record.getCourse());
             item.addProperty("academic_year", record.getAcademicYear());
             item.addProperty("score", record.getScore());
+            item.addProperty("study_hours", record.getStudyHours());
             records.add(item);
         }
 

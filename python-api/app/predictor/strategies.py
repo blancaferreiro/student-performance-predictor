@@ -35,6 +35,10 @@ class PredictionContext:
     difficulty: str = "MEDIUM"
     historical_grades: list[float] = field(default_factory=list)
 
+    def __post_init__(self) -> None:
+        if self.study_hours is None or self.study_hours < 0:
+            raise ValueError("Study hours must be a non-negative number")
+
 
 def _clamp(value: float) -> float:
     return max(0.0, min(value, 10.0))

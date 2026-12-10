@@ -67,7 +67,7 @@ class ReportBuilderTests(unittest.TestCase):
         self.assertEqual(
             header,
             "student,name,academic_year,subject,course,"
-            "record_academic_year,score",
+            "record_academic_year,score,study_hours",
         )
 
     def test_json_includes_statistics(self):

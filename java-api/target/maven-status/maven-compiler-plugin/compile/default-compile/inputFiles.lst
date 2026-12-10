@@ -21,6 +21,10 @@ C:\Users\Raúl\Documents\GitHub\student-performance-predictor\java-api\src\main\
 C:\Users\Raúl\Documents\GitHub\student-performance-predictor\java-api\src\main\java\edu\example\studentperformance\EnrollmentId.java
 C:\Users\Raúl\Documents\GitHub\student-performance-predictor\java-api\src\main\java\edu\example\studentperformance\EnrollmentRepository.java
 C:\Users\Raúl\Documents\GitHub\student-performance-predictor\java-api\src\main\java\edu\example\studentperformance\EnrollmentService.java
+C:\Users\Raúl\Documents\GitHub\student-performance-predictor\java-api\src\main\java\edu\example\studentperformance\InMemoryCourseRepository.java
+C:\Users\Raúl\Documents\GitHub\student-performance-predictor\java-api\src\main\java\edu\example\studentperformance\InMemoryEnrollmentRepository.java
+C:\Users\Raúl\Documents\GitHub\student-performance-predictor\java-api\src\main\java\edu\example\studentperformance\InMemoryStudentRepository.java
+C:\Users\Raúl\Documents\GitHub\student-performance-predictor\java-api\src\main\java\edu\example\studentperformance\InMemorySubjectRepository.java
 C:\Users\Raúl\Documents\GitHub\student-performance-predictor\java-api\src\main\java\edu\example\studentperformance\JsonReport.java
 C:\Users\Raúl\Documents\GitHub\student-performance-predictor\java-api\src\main\java\edu\example\studentperformance\Main.java
 C:\Users\Raúl\Documents\GitHub\student-performance-predictor\java-api\src\main\java\edu\example\studentperformance\Notification.java

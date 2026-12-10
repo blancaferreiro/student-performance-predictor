@@ -6,23 +6,36 @@ Aplicación académica para gestionar estudiantes, asignaturas, cursos académic
 
 ## 1. Arquitectura
 
-La aplicación está compuesta por tres servicios:
+La aplicación está compuesta por cuatro servicios (Java, predicción, informes y MySQL):
 
 ```text
 Navegador (HTML, CSS, JavaScript)
         |
         | HTTP :8080
         v
-API Java (HttpServer y HashMap)
-        |                         |
-        | POST /predict :8000     | POST /reports/{format} :8001
-        v                         v
-API de predicción (FastAPI)    API de informes (FastAPI)
+API Java (HttpServer, Gson y JDBC)
+        |                     |                          |
+        | MySQL :3306         | POST /predict :8000      | POST /reports/{format} :8001
+        v                     v                          v
+MySQL (persistencia)   API de predicción (FastAPI)   API de informes (FastAPI)
 ```
 
 El servicio de informes es independiente del de predicciones y genera los documentos CSV y JSON. Java lo integra mediante el patrón Adapter, de modo que el controlador y el servicio solo dependen de la interfaz `ReportGenerator`.
 
-El navegador se comunica con Java para gestionar estudiantes, asignaturas, cursos y matrículas, y solicita las predicciones al backend Java (`POST /api/predict`), que reúne las horas, la dificultad y el historial académico y delega el cálculo en la API de predicción (`:8000`). Java sigue sirviendo el frontend e integra los servicios de informes (`:8001`) y predicción (`:8000`) mediante clientes HTTP, de modo que los controladores solo dependen de sus servicios. Gson es la única dependencia de Java; Maven la descarga y proporciona comandos reproducibles para compilar y ejecutar el proyecto, pero Maven no forma parte de la lección.
+El navegador se comunica con Java para gestionar estudiantes, asignaturas, cursos y matrículas, y solicita las predicciones al backend Java (`POST /api/predict`), que reúne las horas, la dificultad y el historial académico y delega el cálculo en la API de predicción (`:8000`). Java sirve el frontend e integra los servicios de predicción (`:8000`) e informes (`:8001`) mediante clientes HTTP, de modo que los controladores solo dependen de sus servicios. Las dependencias de Java son Gson (JSON) y el conector JDBC de MySQL; Maven las descarga y proporciona comandos reproducibles para compilar y ejecutar el proyecto, pero Maven no forma parte de la lección.
+
+### Patrones de diseño
+
+| Patrón | Dónde se aplica |
+|---|---|
+| Repository | `Repository<T, ID>` y repositorios JDBC/en memoria para estudiantes, asignaturas, cursos y matrículas |
+| Strategy | `python-api/app/predictor/strategies.py` (`basic`, `difficulty`, `historical`) |
+| Singleton | `AppConfig` (configuración única de BD y URLs) |
+| Factory | `ReportFactory` (informe CSV/JSON) y `ReportDecoratorFactory` (cadena de extras) |
+| Adapter | `ReportGenerator` + `PythonReportAdapter` + `ReportClient` |
+| Facade | `AcademicReportFacade` |
+| Observer | Eventos académicos → `NotificationObserver` y `ActivityLogObserver` |
+| Decorator | `statistics`, `predictions` y `summary` combinables sobre el informe |
 
 ## 2. Requisitos
 
@@ -36,8 +49,10 @@ No es necesario instalar Java, Maven, Python ni MySQL localmente si se utiliza D
 
 ## 3. Arrancar el proyecto
 
+Docker Compose levanta los cuatro servicios (MySQL, predicción, informes y Java), de modo que no hace falta iniciar ningún servicio a mano:
+
 1. Descomprimir el ZIP.
-2. Abrir la carpeta `student-performance-predictor-dev-aitor` en VS Code o en una terminal.
+2. Abrir la carpeta `student-performance-predictor` en VS Code o en una terminal.
 3. Asegurarse de que Docker Desktop está iniciado.
 4. Desde la carpeta raíz, donde está `compose.yaml`, ejecutar:
 
@@ -45,35 +60,13 @@ No es necesario instalar Java, Maven, Python ni MySQL localmente si se utiliza D
 docker compose up -d --build
 ```
 
-En la segunda terminal, inicia el servicio de informes:
-
-```powershell
-cd report-api
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-python -m uvicorn app.main:app --reload --port 8001
-```
-
-En macOS o Linux:
-
-```bash
-cd report-api
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m uvicorn app.main:app --reload --port 8001
-```
-
-En la tercera terminal, inicia Java:
-
 Comprobar el estado:
 
 ```bash
 docker compose ps
 ```
 
-La base de datos MySQL debe aparecer como `healthy`; los servicios Java y Python deben estar iniciados.
+MySQL debe aparecer como `healthy`; los servicios de predicción, informes y Java deben estar en ejecución. La primera vez, MySQL carga el esquema y los datos de prueba de `db/init/`. Java espera a que MySQL y el servicio de informes estén listos.
 
 Abrir la aplicación en el navegador:
 
@@ -96,6 +89,8 @@ docker compose up -d
 ```
 
 Abre la aplicación en <http://localhost:8080>. La documentación interactiva del servicio de predicción continúa disponible en <http://localhost:8000/docs> y la del servicio de informes en <http://localhost:8001/docs>. Las predicciones se solicitan al backend Java en `http://localhost:8080/api/predict`; dentro de Docker, Java utiliza los nombres de servicio `python-service` para las predicciones y `report-service` para los informes.
+
+Si se ha modificado el código, reconstruir las imágenes:
 
 ```bash
 docker compose up -d --build
@@ -203,6 +198,13 @@ Las interfaces de gestión están disponibles en `/subjects` y `/courses`.
 
 La vista web está disponible en `/notifications`.
 
+### Llamadas directas de ejemplo
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://localhost:8000/predict -ContentType "application/json" -Body '{"study_hours":5,"difficulty":"MEDIUM","strategy":"historical","historical_grades":[8.5,7]}'
+Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/predict -ContentType "application/json" -Body '{"studentId":2,"subjectId":1,"courseId":1,"strategy":"basic"}'
+```
+
 ## 7. Configuración de Docker y base de datos
 
 La configuración de desarrollo se encuentra en `compose.yaml`.
@@ -231,12 +233,7 @@ docker compose down -v
 docker compose up -d --build
 ```
 
-```powershell
-Invoke-RestMethod -Method Post -Uri http://localhost:8000/predict -ContentType "application/json" -Body '{"study_hours":5,"difficulty":"MEDIUM","strategy":"historical","historical_grades":[8.5,7]}'
-Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/predict -ContentType "application/json" -Body '{"studentId":2,"subjectId":1,"courseId":1,"strategy":"basic"}'
-```
-
-## 8. Solución de problemas
+## 8. Informes académicos
 
 Para descargar un informe desde Java:
 
@@ -260,7 +257,24 @@ curl "http://localhost:8080/students/1/report?format=csv&decorators=statistics" 
 
 Sin `decorators` se descarga el informe básico. Un decorador desconocido devuelve `400`. Si el servicio de predicciones no está disponible, el informe se genera igualmente e indica la incidencia en la sección de predicciones.
 
-## Puntos de control didácticos
+## 9. Pruebas unitarias
+
+Las 150 pruebas obligatorias de la Práctica 9 son unitarias y no necesitan MySQL, FastAPI ni Docker:
+
+```bash
+cd java-api && mvn test
+cd python-api && PYTHONPATH=. python -m pytest tests -q
+cd report-api && PYTHONPATH=. python -m pytest tests -q
+```
+
+- Java: **124** pruebas (105 nuevas + 19 existentes).
+- Predicciones Python: **40** casos (25 funciones, algunas parametrizadas, + 10 existentes).
+- Informes Python: **28** pruebas (20 nuevas + 8 existentes).
+
+Si Maven no está en el `PATH`, en este equipo se ejecuta con
+`JAVA_HOME="/c/Program Files/Apache NetBeans/jdk" "/c/Program Files/Apache NetBeans/java/maven/bin/mvn" test`.
+
+## 10. Puntos de control didácticos
 
 1. Comprobar que Docker Desktop está iniciado.
 2. Ejecutar `docker compose ps` desde la carpeta raíz.
@@ -300,6 +314,6 @@ Java devuelve `400` cuando la entrada no es válida, `404` para un estudiante o 
 
 Las matrículas incluyen los campos opcionales `course`, `academicYear` y `grade` (entre 0 y 10). Estos datos alimentan los informes CSV y JSON generados por `report-api`.
 
-## 10. Trabajo en equipo
+## 11. Trabajo en equipo
 
 Cada compañero puede descomprimir el proyecto, abrir la carpeta raíz y ejecutar Docker Compose siguiendo el apartado 3. Para compartir cambios de código, utilizar la rama Git acordada por el equipo y realizar commits antes de integrar cambios.

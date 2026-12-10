@@ -1,4 +1,3 @@
-
 package edu.example.studentperformance;
 
 /**
@@ -28,8 +27,8 @@ public class Enrollment {
                       double studyHours, Double grade) {
         this.subjectId = subjectId;
         this.courseId = courseId;
-        this.studyHours = studyHours;
-        this.grade = grade;
+        this.studyHours = validateStudyHours(studyHours);
+        this.grade = validateGrade(grade);
     }
 
     public Enrollment(
@@ -39,10 +38,10 @@ public class Enrollment {
             String academicYear,
             Double grade) {
         this.subjectId = subjectId;
-        this.studyHours = studyHours;
+        this.studyHours = validateStudyHours(studyHours);
         this.course = course;
         this.academicYear = academicYear;
-        this.grade = grade;
+        this.grade = validateGrade(grade);
     }
 
     public Integer getStudentId() {
@@ -74,7 +73,7 @@ public class Enrollment {
     }
 
     public void setStudyHours(double studyHours) {
-        this.studyHours = studyHours;
+        this.studyHours = validateStudyHours(studyHours);
     }
 
     public String getCourse() {
@@ -98,6 +97,22 @@ public class Enrollment {
     }
 
     public void setGrade(Double grade) {
-        this.grade = grade;
+        this.grade = validateGrade(grade);
+    }
+
+    private static double validateStudyHours(double studyHours) {
+        if (!Double.isFinite(studyHours) || studyHours < 0) {
+            throw new IllegalArgumentException(
+                    "Study hours must be a non-negative number");
+        }
+        return studyHours;
+    }
+
+    private static Double validateGrade(Double grade) {
+        if (grade != null
+                && (!Double.isFinite(grade) || grade < 0 || grade > 10)) {
+            throw new IllegalArgumentException("Grade must be between 0 and 10");
+        }
+        return grade;
     }
 }

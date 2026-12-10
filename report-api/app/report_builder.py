@@ -12,6 +12,7 @@ BASE_COLUMNS = [
     "course",
     "record_academic_year",
     "score",
+    "study_hours",
 ]
 
 STATISTICS_COLUMNS = [
@@ -110,6 +111,11 @@ def base_row(report: ReportRequest, record: ReportRecord | None) -> dict:
             ""
             if record is None or record.score is None
             else record.score
+        ),
+        "study_hours": (
+            ""
+            if record is None or record.study_hours is None
+            else record.study_hours
         ),
     }
 
