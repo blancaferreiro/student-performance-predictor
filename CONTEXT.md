@@ -289,10 +289,11 @@ pendientes de implementación.
 - Opcional: limpiar el estudiante `Observer Demo` (id 6) y sus filas de
   `notifications`/`activity_log`, y los datos de prueba seed (`Algoritmos`, `Ana`,
   `Luis`).
-- Opcional (no incluido en el plan aprobado): añadir los servicios
-  `java-test`, `python-test` y `python-reports-test` con perfil `tests` a
-  `compose.yaml`, y documentar los tres comandos en `README.md`. Las suites ya se
-  ejecutan en local sin Docker.
+- Hecho (pendiente de commit): servicios `java-test`, `python-test` y
+  `python-reports-test` con perfil `tests` en `compose.yaml`, y los tres comandos
+  documentados en `README.md` (§9). Validado con `docker compose config`; los
+  comandos Docker no se ejecutaron porque Docker Desktop no estaba iniciado.
+  Las suites locales siguen en verde: Java 124, predicciones 40, informes 28.
 
 ## 10. Resumen de los enunciados (Prácticas 6, 7, 8 y 9)
 

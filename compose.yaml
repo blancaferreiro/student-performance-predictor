@@ -59,5 +59,36 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  java-test:
+    image: maven:3.9-eclipse-temurin-21
+    working_dir: /app
+    volumes:
+      - ./java-api:/app
+    command: mvn -B test
+    profiles:
+      - tests
+
+  python-test:
+    image: python:3.12-slim
+    working_dir: /app
+    volumes:
+      - ./python-api:/app
+    command: >
+      sh -c "pip install --no-cache-dir -r requirements.txt pytest &&
+      PYTHONPATH=. pytest -v"
+    profiles:
+      - tests
+
+  python-reports-test:
+    image: python:3.12-slim
+    working_dir: /app
+    volumes:
+      - ./report-api:/app
+    command: >
+      sh -c "pip install --no-cache-dir -r requirements.txt pytest &&
+      PYTHONPATH=. pytest -v"
+    profiles:
+      - tests
+
 volumes:
   mysql-data:

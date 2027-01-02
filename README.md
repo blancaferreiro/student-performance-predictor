@@ -259,7 +259,21 @@ Sin `decorators` se descarga el informe básico. Un decorador desconocido devuel
 
 ## 9. Pruebas unitarias
 
-Las 150 pruebas obligatorias de la Práctica 9 son unitarias y no necesitan MySQL, FastAPI ni Docker:
+Las 150 pruebas obligatorias de la Práctica 9 son unitarias y no necesitan MySQL, FastAPI ni Docker.
+
+### Ejecución con Docker Compose
+
+Los servicios `java-test`, `python-test` y `python-reports-test` de `compose.yaml` usan el perfil `tests`, por lo que no se inician con los servicios habituales de la aplicación. Desde la raíz del proyecto, donde está `compose.yaml`, ejecutar:
+
+```bash
+docker compose run --rm java-test
+docker compose --profile tests run --rm python-test
+docker compose --profile tests run --rm python-reports-test
+```
+
+Cada comando crea un contenedor temporal, instala las dependencias de pruebas, ejecuta la suite correspondiente y elimina el contenedor al terminar (`--rm`). No es necesario iniciar MySQL ni el resto de servicios.
+
+### Ejecución local
 
 ```bash
 cd java-api && mvn test
